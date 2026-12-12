@@ -6,8 +6,9 @@ export function verifyStorageMigration(db, before) {
   for (const [name, rows] of Object.entries(before.rows)) {
     const oldColumns = before.columns[name];
     const columns = db.prepare(`PRAGMA table_info("${name}")`).all();
+    const expected = (additions[name] || []).filter(field => !oldColumns.some(column => column.name === field));
     assert.deepEqual(columns.slice(0, oldColumns.length), oldColumns, `${name}: existing columns changed`);
-    assert.deepEqual(columns.slice(oldColumns.length).map(column => column.name), additions[name] || [], `${name}: unexpected migration`);
+    assert.deepEqual(columns.slice(oldColumns.length).map(column => column.name), expected, `${name}: unexpected migration`);
     const projection = oldColumns.map(column => `"${column.name}"`).join(',');
     assert.deepEqual(db.prepare(`SELECT ${projection} FROM "${name}" ORDER BY id`).all(), rows, `${name}: historical data changed`);
     for (const column of columns.slice(oldColumns.length)) {
