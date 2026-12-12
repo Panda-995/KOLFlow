@@ -108,7 +108,7 @@ export const buildBusinessNotifications = ({
           title: '商单已逾期',
           message: `商单 "${order.title}" 已超过交稿日期 (${order.submitDate})`,
           type: 'danger',
-          link: '/orders',
+          link: `/orders?id=${encodeURIComponent(order.id)}`,
         });
       } else if (deadlineDate <= threeDaysFromNow) {
         notifications.push({
@@ -116,7 +116,7 @@ export const buildBusinessNotifications = ({
           title: '商单即将到期',
           message: `商单 "${order.title}" 将于 ${order.submitDate} 交稿`,
           type: 'warning',
-          link: '/orders',
+          link: `/orders?id=${encodeURIComponent(order.id)}`,
         });
       }
     });
@@ -132,7 +132,7 @@ export const buildBusinessNotifications = ({
       title: '账单逾期未收',
       message: `品牌 "${payment.brand}" 的账单 (¥${payment.amount}) 已超过预计收款日期`,
       type: 'danger',
-      link: '/billing',
+      link: `/billing?id=${encodeURIComponent(payment.id)}`,
     });
   });
 

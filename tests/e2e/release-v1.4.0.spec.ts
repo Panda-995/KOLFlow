@@ -12,6 +12,7 @@ const api = async <T>(page: Page, path: string, options: ApiOptions = {}): Promi
   expect(token, '浏览器应持有登录令牌').toBeTruthy();
   const response = await page.request.fetch(path, {
     method: options.method || 'GET',
+    maxRetries: !options.method || options.method === 'GET' ? 1 : 0,
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',

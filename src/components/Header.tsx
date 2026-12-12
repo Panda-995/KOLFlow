@@ -25,6 +25,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
   const [reportError, setReportError] = useState(false);
   const [candidates, setCandidates] = useState<{ orders: Order[]; payments: Payment[] }>({ orders: [], payments: [] });
   const [candidateError, setCandidateError] = useState(false);
+  const bell = useRef<HTMLButtonElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
   const reportRequestId = useRef(0);
   const { logout, orders, payments, assets, paidPromotions, settings, dismissedNotifications, dismissNotification, clearNotifications } = useStore();
@@ -139,9 +140,19 @@ export default function Header({ onMenuClick }: HeaderProps) {
         setShowNotifications(false);
       }
     }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    if (!showNotifications) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setShowNotifications(false);
+      bell.current?.focus();
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [showNotifications]);
 
   const handleNotificationClick = (notification: BusinessNotification) => {
     if (notification.action === 'retry-candidates') {
@@ -189,6 +200,8 @@ export default function Header({ onMenuClick }: HeaderProps) {
       <div className="flex items-center gap-1.5 md:gap-4">
         <div className="relative" ref={notificationRef}>
           <button
+            ref={bell}
+            aria-expanded={showNotifications}
             onClick={handleNotificationToggle}
             aria-label={`通知中心（${notifications.length}条未读）`}
             className="relative p-2 text-gray-500 hover:text-panda-black transition-colors rounded-full hover:bg-bg-tertiary"
@@ -243,21 +256,21 @@ export default function Header({ onMenuClick }: HeaderProps) {
                           >
                             <X size={14} />
                           </button>
-                          <div
-                            className="cursor-pointer pr-6"
+                          <button type="button"
+                            className="w-full text-left cursor-pointer pr-6"
                             onClick={() => handleNotificationClick(notif)}
                           >
-                            <div className="flex items-center gap-2 mb-1">
+                            <span className="flex items-center gap-2 mb-1">
                               <span className={clsx(
                                 "w-2 h-2 rounded-full",
                                 notif.type === 'danger' ? "bg-danger" : notif.type === 'warning' ? "bg-warning" : "bg-info"
                               )}></span>
-                              <h4 className="text-sm font-medium text-panda-black">{notif.title}</h4>
-                            </div>
-                            <p className="text-xs text-gray-500 leading-relaxed pl-4">
+                              <span className="text-sm font-medium text-panda-black">{notif.title}</span>
+                            </span>
+                            <span className="block text-xs text-gray-600 leading-relaxed pl-4">
                               {notif.message}
-                            </p>
-                          </div>
+                            </span>
+                          </button>
                         </div>
                       ))}
                     </div>
@@ -269,7 +282,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
         </div>
 
         {/* Mobile: just show + button, Desktop: show full button */}
-        <Link to="/orders?new=1" className="btn-primary py-2 px-3 md:px-4 text-sm flex items-center gap-1 md:gap-2">
+        <Link to="/orders?new=1" aria-label="新建商单" className="btn-primary py-2 px-3 md:px-4 text-sm flex items-center gap-1 md:gap-2">
           <Plus size={16} />
           <span className="hidden md:inline">新建商单</span>
         </Link>
@@ -338,12 +351,12 @@ export default function Header({ onMenuClick }: HeaderProps) {
                       key={notif.id} 
                       className="p-4 active:bg-gray-50 transition-colors"
                     >
-                      <div
-                        className="cursor-pointer"
+                      <button type="button"
+                        className="w-full text-left cursor-pointer"
                         onClick={() => handleNotificationClick(notif)}
                       >
-                        <div className="flex items-start gap-3">
-                          <div className={clsx(
+                        <span className="flex items-start gap-3">
+                          <span className={clsx(
                             "w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0",
                             notif.type === 'danger' ? "bg-danger/10" : notif.type === 'warning' ? "bg-warning/10" : "bg-info/10"
                           )}>
@@ -354,15 +367,15 @@ export default function Header({ onMenuClick }: HeaderProps) {
                             ) : (
                               <Clock size={20} className="text-warning" />
                             )}
-                          </div>
-                          <div className="flex-1 min-w-0 pr-8">
-                            <h4 className="text-sm font-bold text-panda-black mb-1">{notif.title}</h4>
-                            <p className="text-xs text-gray-500 leading-relaxed">
+                          </span>
+                          <span className="flex-1 min-w-0 pr-8">
+                            <span className="text-sm font-bold text-panda-black mb-1">{notif.title}</span>
+                            <span className="block text-xs text-gray-600 leading-relaxed">
                               {notif.message}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
+                            </span>
+                          </span>
+                        </span>
+                      </button>
                       <button
                         onClick={(e) => {
                           e.stopPropagation();

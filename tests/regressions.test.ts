@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import express, { type ErrorRequestHandler } from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import { normalizeServerUrl } from '../src/lib/api.ts';
+import { bindSessionToken, normalizeServerUrl } from '../src/lib/api.ts';
 import { parseLocalDate } from '../src/lib/dateFilter.ts';
 import { csvCell } from '../src/lib/csv.ts';
 
@@ -38,6 +38,7 @@ const installBrowserStubs = (): void => {
 };
 
 const removeBrowserStubs = (): void => {
+  bindSessionToken(null);
   Reflect.deleteProperty(globalThis, 'localStorage');
   Reflect.deleteProperty(globalThis, 'window');
 };
@@ -539,6 +540,7 @@ test('导入完成后前端状态立即刷新', async () => {
 
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: localStorageMock });
   Object.defineProperty(globalThis, 'window', { configurable: true, value: { location: new URL(baseUrl) } });
+  bindSessionToken(localStorage.getItem('token'));
   globalThis.fetch = (input: string | URL | Request, init?: RequestInit) => {
     const rawUrl = typeof input === 'string' || input instanceof URL ? String(input) : input.url;
     return nativeFetch(new URL(rawUrl, baseUrl), init);
@@ -562,6 +564,7 @@ test('导入完成后前端状态立即刷新', async () => {
     assert.equal(useStore.getState().orders.some(order => order.title === '导入后的商单'), true);
   } finally {
     globalThis.fetch = nativeFetch;
+    bindSessionToken(null);
     Reflect.deleteProperty(globalThis, 'window');
     Reflect.deleteProperty(globalThis, 'localStorage');
   }
@@ -2846,6 +2849,7 @@ test('品牌改名与删除会立即同步前端商单品牌名', async () => {
     removeItem: (key: string) => { storage.delete(key); },
   } });
   Object.defineProperty(globalThis, 'window', { configurable: true, value: { location: new URL(baseUrl) } });
+  bindSessionToken(localStorage.getItem('token'));
   globalThis.fetch = (input: string | URL | Request, init?: RequestInit) => {
     const rawUrl = typeof input === 'string' || input instanceof URL ? String(input) : input.url;
     return nativeFetch(new URL(rawUrl, baseUrl), init);
@@ -2861,4 +2865,107 @@ test('品牌改名与删除会立即同步前端商单品牌名', async () => {
     globalThis.fetch = nativeFetch;
     removeBrowserStubs();
   }
+});
+
+const requestJson = async (path: string, body?: object, method = 'POST') => {
+  const response = await internalRequest(path, body ? { method, body: JSON.stringify(body) } : {});
+  const result = await response.json() as any;
+  assert.equal(response.status, 200, path + ' ' + (result.error || ''));
+  return result;
+};
+
+test('手工分期、改名的自动待办和带图资产在回退、重开与删除时不丢失', async () => {
+  const order = await requestJson('/orders', {
+    title: '分期', type: 'paid_product', actualAmount: 1500, brandName: '分期品牌', ensureBrand: true,
+    products: [{ id: 'gift', productName: '键盘', productValue: 49.99 }],
+  });
+  const [task] = await requestJson('/todos');
+  await requestJson(`/todos/${task.id}/update`, { content: '已改名' }, 'PUT');
+  const custom = await requestJson('/todos', { content: '独立任务', orderId: order.id });
+  const manual = await requestJson('/payments', { orderNo: order.orderNo, brand: '分期品牌', amount: 300 });
+  const update = (change: object) => requestJson('/orders/' + order.id, change, 'PUT');
+  await update({ title: '新标题' });
+  await update({ status: 'cancelled' });
+  const cancelled = await requestJson('/todos');
+  assert.equal(cancelled.length, 2);
+  assert.equal(cancelled.find((t: any) => t.id === task.id).completed, true);
+  assert.equal(cancelled.find((t: any) => t.id === custom.id).completed, false);
+  await update({ status: 'in_progress' });
+  const reopened = (await requestJson('/todos')).find((t: any) => t.id === task.id);
+  assert.equal(reopened.completed, false);
+  assert.equal(reopened.content, '已改名');
+  await update({ status: 'completed' });
+  const [asset] = await requestJson('/assets');
+  const image = 'data:image/png;base64,aGVsbG8=';
+  await requestJson('/assets/' + asset.id, { images: [image] }, 'PUT');
+  await update({ status: 'in_progress' });
+  await update({ status: 'completed' });
+  assert.equal((await requestJson('/assets')).length, 1);
+  assert.equal((await requestJson('/payments')).length, 1);
+  assert.equal((await requestJson('/payments'))[0].amount, 300);
+  assert.equal((await internalRequest('/orders/' + order.id, { method: 'DELETE' })).status, 200);
+  assert.equal((await requestJson('/assets/' + asset.id + '/image')).image, image);
+  assert.equal((await requestJson('/payments'))[0].id, manual.id);
+  assert.equal((await requestJson('/todos'))[0].id, custom.id);
+});
+
+test('备份预检与写入共用金额解析，未填写的预计日期在撤销结算与恢复后仍为空', async () => {
+  const id = uuidv4();
+  const payload = {
+    backupVersion: 4,
+    orders: [{ id, title: '金额', actualAmount: '1,234.56' }],
+    payments: [{ brand: '示例', amount: '1,000', type: 'pending', date: null, dueDate: null, createdAt: '2026-08-01' }],
+    assets: [{ productName: '商品', productValue: '￥345.00' }],
+    paidPromotions: [{ orderId: id, platform: '微博', amount: '¥1,000.01' }],
+  };
+  await requestJson('/data/import/preview', payload);
+  await requestJson('/data/import', payload);
+  const [payment] = await requestJson('/payments');
+  assert.equal(payment.amount, 1000);
+  assert.equal(payment.dueDate, null);
+  assert.equal((await requestJson('/orders'))[0].actualAmount, 1234.56);
+  assert.equal((await requestJson('/assets'))[0].productValue, 345);
+  assert.equal((db.prepare('SELECT amount FROM paid_promotions WHERE orderId = ?').get(id) as any).amount, 1000.01);
+  const settle = '/payments/' + payment.id + '/settle';
+  await requestJson(settle, { settled: true }, 'PUT');
+  const undone = await requestJson(settle, { settled: false }, 'PUT');
+  assert.equal(undone.dueDate, null);
+  assert.equal(undone.date, null);
+});
+
+test('CSV 中文平台、多件产品及 E 卡面值可同时回导', async () => {
+  const products = [{ id: 'a', productName: '无线,耳机', productValue: 49.99 }, { id: 'b', productName: '键盘', productValue: 0.01 }];
+  const rows = [
+    ['标题', '品牌', '合作类型', '状态', '产品价值', '产品明细', '平台'],
+    ['组合', '品牌', '费用+产品', '已完成', '50', JSON.stringify(products), '微博，抖音'],
+    ['面值', '品牌', 'E卡', '已完成', '1888.88', '', '微博'],
+  ];
+  const form = new FormData();
+  form.append('file', new Blob(['\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\n')], { type: 'text/csv' }), 'orders.csv');
+  const response = await fetch(baseUrl + '/api/data/orders/file', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: form,
+  });
+  const result = await response.json() as any;
+  assert.equal(result.success, 2, JSON.stringify(result.errors));
+  const order = (await requestJson('/orders')).find((o: any) => o.title === '组合');
+  assert.deepEqual(order.products, products);
+  assert.deepEqual(order.platforms, ['微博', '抖音']);
+  assert.deepEqual((await requestJson('/assets')).map((a: any) => a.productValue).sort((a: number, b: number) => a - b), [0.01, 49.99, 1888.88]);
+});
+
+test('写入失败时自动建品牌与任务随商单一起回滚，超过两位小数拒绝写入', async () => {
+  const data = { title: '回滚', brandName: '新品牌', ensureBrand: true, status: 'completed', actualAmount: 49.99 };
+  for (const invalid of [{ actualAmount: 1.111 }, { title: '长'.repeat(101) }, { operationDate: 'bad-date' }]) {
+    const response = await internalRequest('/orders', { method: 'POST', body: JSON.stringify({ ...data, ...invalid }) });
+    assert.equal(response.status, 400);
+  }
+  for (const path of ['/orders', '/brands', '/todos', '/payments']) assert.deepEqual(await requestJson(path), []);
+});
+
+test('同一份新建表单重试只创建一个商单和一条任务', async () => {
+  const input = { title: '响应丢失后重试', requestId: uuidv4() };
+  const first = await requestJson('/orders', input);
+  assert.equal((await requestJson('/orders', input)).id, first.id);
+  assert.equal((await requestJson('/orders')).length, 1);
+  assert.equal((await requestJson('/todos')).length, 1);
 });

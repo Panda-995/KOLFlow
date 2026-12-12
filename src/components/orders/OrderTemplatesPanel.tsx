@@ -92,7 +92,7 @@ export default function OrderTemplatesPanel() {
       brandName: form.brandName.trim(),
       type: form.type,
       actualAmount: form.type === 'product_exchange' || form.type === 'ecard' ? 0 : Number(form.actualAmount) || 0,
-      platforms: form.platforms.split(/[,，]/).map(item => item.trim()).filter(Boolean),
+      platforms: form.platforms.split(/[,，、\n]/).map(item => item.trim()).filter(Boolean),
       productName: hasOrderProducts(form.type) ? summarizeProducts(products).productName : '',
       productValue: hasOrderProducts(form.type) ? summarizeProducts(products).productValue : form.type === 'ecard' ? Number(form.productValue) || 0 : 0,
       products,

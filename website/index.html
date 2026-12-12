@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KOLFlow — 达人商单流管理系统 | 自托管 · 开源</title>
+<meta name="description" content="KOLFlow 是面向内容创作者的自托管商单管理系统：商单、品牌、待办、账单、资产与数据报告一站式管理。部署在自己的服务器或 NAS，数据始终归你所有。开源 AGPL-3.0，支持 Docker、绿联 UGOS Pro 与 Android 客户端。">
+<meta property="og:title" content="KOLFlow — 达人商单流管理系统">
+<meta property="og:description" content="接单到结算一站管理，自托管开源，数据归你所有。">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#141414">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='14' fill='%23141414'/%3E%3Crect x='17' y='16' width='9' height='32' rx='3' fill='%23FAF6EE'/%3E%3Cpath d='M43 16 L31 32 L43 48' stroke='%23FAF6EE' stroke-width='9' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='45' y='6' width='13' height='13' rx='4' fill='%23F6C445' stroke='%23141414' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+/* ============ 设计令牌：像素手绘风（与 KOLFlow 应用内设计语言一致） ============ */
+:root{
+  --paper:#FAF6EE;        /* 米白纸面：呼应应用"手绘草稿本"底色 */
+  --paper-2:#F2EBDC;
+  --card:#FFFDF6;
+  --ink:#141414;          /* 熊猫黑：主文字与描边 */
+  --muted:#6B6353;        /* 次级文字，纸上对比度约 5.6:1 */
+  --line:rgba(20,20,20,.12);
+  --accent:#F6C445;       /* 强调黄：仅用于点缀与阴影 */
+  --accent-ink:#6B5200;
+  --blue:#194fb6;
+  --green:#116935;
+  --red:#E5484D;
+  --shadow:4px 4px 0 var(--ink);
+  --shadow-sm:3px 3px 0 var(--ink);
+  --radius:12px;
+  --maxw:1120px;
+  --font:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Source Han Sans SC",system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{
+  margin:0;font-family:var(--font);color:var(--ink);background:var(--paper);
+  /* 格子纸底纹：手绘草稿本的纸面质感 */
+  background-image:
+    linear-gradient(rgba(20,20,20,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(20,20,20,.045) 1px,transparent 1px);
+  background-size:32px 32px;
+  line-height:1.7;font-size:16px;
+}
+img,svg{max-width:100%}
+a{color:inherit}
+.container{max-width:var(--maxw);margin:0 auto;padding:0 20px}
+section{padding:72px 0;scroll-margin-top:84px}
+h1,h2,h3{line-height:1.3;margin:0 0 .5em}
+h2{font-size:clamp(26px,4vw,36px);letter-spacing:.5px}
+h3{font-size:19px}
+.section-head{max-width:640px;margin:0 auto 40px;text-align:center}
+.section-head .kicker{display:inline-block;font-size:13px;font-weight:700;letter-spacing:2px;color:var(--accent-ink);background:var(--accent);border:2px solid var(--ink);border-radius:999px;padding:2px 14px;box-shadow:var(--shadow-sm);margin-bottom:14px}
+.section-head p{color:var(--muted);margin:0}
+
+/* ============ 通用组件 ============ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px 22px;border-radius:var(--radius);border:2px solid var(--ink);
+  background:var(--card);color:var(--ink);font-weight:700;font-size:16px;
+  text-decoration:none;cursor:pointer;box-shadow:var(--shadow);
+  transition:transform .15s ease,box-shadow .15s ease;
+}
+.btn:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+.btn:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.btn-primary{background:var(--ink);color:#fff}
+.btn-lg{padding:15px 30px;font-size:17px}
+.card{
+  background:var(--card);border:2px solid var(--ink);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:24px;
+}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;
+  border:2px solid var(--ink);border-radius:999px;padding:3px 12px;background:var(--paper-2)}
+.badge .dot{width:8px;height:8px;background:var(--green);border:1.5px solid var(--ink);border-radius:2px}
+
+/* ============ 顶部导航 ============ */
+.site-header{position:sticky;top:0;z-index:50;background:rgba(250,246,238,.92);backdrop-filter:blur(6px);border-bottom:2px solid transparent;transition:border-color .2s ease}
+.site-header.scrolled{border-bottom-color:var(--ink)}
+.header-inner{max-width:var(--maxw);margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;text-decoration:none;letter-spacing:.5px}
+.brand svg{display:block}
+.main-nav{display:flex;gap:4px;margin-left:auto}
+.main-nav a{text-decoration:none;font-weight:600;font-size:15px;padding:8px 14px;border-radius:10px;border:2px solid transparent}
+.main-nav a:hover{border-color:var(--ink);background:var(--card);box-shadow:2px 2px 0 var(--ink)}
+.main-nav a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.header-actions{display:flex;gap:10px;align-items:center}
+.header-actions .btn{padding:9px 16px;font-size:14px;box-shadow:var(--shadow-sm)}
+.header-actions .btn:hover{transform:translate(1px,1px);box-shadow:2px 2px 0 var(--ink)}
+@media (max-width:860px){
+  .main-nav{display:none}
+  .header-actions{margin-left:auto}
+}
+.skip-link{position:absolute;left:-999px;top:8px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:100}
+.skip-link:focus{left:8px}
+
+/* ============ Hero ============ */
+.hero{padding:64px 0 56px;overflow:hidden}
+.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center}
+.hero-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--muted);margin:0 0 18px}
+.hero-eyebrow .badge{color:var(--ink)}
+h1{font-size:clamp(34px,5.4vw,56px);letter-spacing:1px;margin:0 0 18px}
+h1 .hl{background:linear-gradient(transparent 62%,var(--accent) 62%)}
+.hero-sub{font-size:18px;color:var(--muted);max-width:34em;margin:0 0 28px}
+.hero-cta{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:34px}
+.hero-stats{display:flex;gap:0;margin:0;border:2px solid var(--ink);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow);overflow:hidden;flex-wrap:wrap}
+.hero-stats div{flex:1 1 120px;padding:14px 10px;text-align:center;border-right:2px solid var(--line)}
+.hero-stats div:last-child{border-right:0}
+.hero-stats dt{font-size:13px;color:var(--muted);margin:0}
+.hero-stats dd{margin:0;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.hero-art{position:relative;min-height:340px}
+.shot-wrap{position:relative;z-index:1;width:min(470px,100%);margin:0 auto;transform:rotate(-1.4deg);transition:transform .25s ease}
+.shot-wrap:hover{transform:rotate(0)}
+.shot{background:var(--card);border:2.5px solid var(--ink);border-radius:14px;box-shadow:7px 7px 0 var(--ink);overflow:hidden}
+.shot-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;background:var(--paper-2);border-bottom:2px solid var(--ink)}
+.shot-dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--ink)}
+.shot-dot.r{background:#F2A0A0}.shot-dot.y{background:var(--accent)}.shot-dot.g{background:#BFE8CF}
+.shot-title{margin-left:8px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.shot-body{padding:16px}
+.shot-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.s-stat{border:2px solid var(--ink);border-radius:10px;padding:10px 12px;background:var(--paper);display:flex;flex-direction:column;gap:1px}
+.s-label{font-size:11.5px;color:var(--muted);font-weight:600}
+.s-value{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.s-delta{font-size:11.5px;font-weight:700;color:var(--muted)}
+.s-delta.up{color:var(--green)}
+.shot-chart{border:2px solid var(--ink);border-radius:10px;padding:10px 10px 6px;background:var(--paper)}
+.shot-chart svg{display:block;width:100%;height:auto}
+.shot-chart-label{font-size:11.5px;color:var(--muted);margin-top:6px;font-weight:600}
+.shot-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.shot-list li{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;border:2px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card)}
+.shot-list em{font-style:normal;margin-left:auto;color:var(--muted);font-weight:700;font-size:12px;white-space:nowrap}
+.s-ic{flex:0 0 22px;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:11.5px;border:2px solid var(--ink);font-weight:800}
+.s-ic.warn{background:var(--accent)}
+.s-ic.ok{background:#BFE8CF;color:var(--ink)}
+.s-ic.info{background:#CFE0FF}
+.chip{position:absolute;background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:var(--shadow-sm);padding:7px 12px;font-size:13px;font-weight:700;white-space:nowrap;animation:float 6s ease-in-out infinite}
+.chip-1{top:-14px;right:-12px;color:var(--green);animation-delay:.8s}
+.chip-2{top:42%;left:-26px;color:var(--accent-ink);background:var(--accent);animation-delay:1.6s}
+.chip-3{bottom:-16px;right:24px;color:var(--blue);animation-delay:2.4s}
+@media (prefers-reduced-motion:reduce){.chip{animation:none}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media (max-width:860px){
+  .hero-grid{grid-template-columns:1fr;gap:28px}
+  .hero{padding:28px 0 36px}
+  .hero-sub{font-size:16px}
+}
+@media (max-width:640px){
+  .chip{position:static;display:inline-flex;animation:none}
+  .chip-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+  .shot-wrap{transform:none}
+}
+
+/* ============ 平台信任条 ============ */
+.platform-strip{background:var(--ink);color:#fff;padding:16px 0}
+.platform-strip .container{display:flex;gap:12px 32px;flex-wrap:wrap;align-items:center;justify-content:center}
+.platform-strip span{font-size:14px;font-weight:700;letter-spacing:1px;opacity:.92;display:inline-flex;align-items:center;gap:8px}
+.platform-strip .sep{width:6px;height:6px;background:var(--accent);opacity:1}
+
+/* ============ 卖点与功能 ============ */
+.grid-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px}
+.grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px}
+.sell .icon-box{width:44px;height:44px;border:2px solid var(--ink);border-radius:10px;display:grid;place-items:center;margin-bottom:14px;background:var(--accent)}
+.sell h3{font-size:18px}
+.sell p{margin:0;color:var(--muted);font-size:15px}
+.feat{position:relative;transition:transform .15s ease,box-shadow .15s ease}
+.feat:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+.feat .icon-box{width:42px;height:42px;border:2px solid var(--ink);border-radius:10px;display:grid;place-items:center;margin-bottom:12px;background:var(--paper-2)}
+.feat h3{font-size:17px}
+.feat p{margin:0;font-size:14.5px;color:var(--muted)}
+.feat .tag{position:absolute;top:16px;right:16px;font-size:11px;font-weight:700;letter-spacing:1px;color:var(--accent-ink);background:var(--accent);border:1.5px solid var(--ink);border-radius:6px;padding:1px 8px}
+.icon-box svg{width:22px;height:22px;stroke:var(--ink)}
+
+/* ============ 商单生命周期 ============ */
+.lifecycle{background:var(--paper-2);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.flow{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:stretch;max-width:840px;margin:0 auto}
+.flow-step{flex:1 1 150px;max-width:200px;background:var(--card);border:2px solid var(--ink);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:16px 14px;text-align:center;position:relative}
+.flow-step .num{display:inline-grid;place-items:center;width:28px;height:28px;border:2px solid var(--ink);border-radius:8px;background:var(--accent);font-weight:800;font-size:14px;margin-bottom:8px}
+.flow-step h3{font-size:16px;margin-bottom:4px}
+.flow-step p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.55}
+.flow-step .auto{display:inline-block;margin-top:8px;font-size:11px;font-weight:700;color:var(--green);border:1.5px dashed var(--green);border-radius:6px;padding:1px 8px}
+.flow-arrow{align-self:center;font-size:22px;font-weight:800;color:var(--ink);flex:0 0 auto}
+@media (max-width:760px){.flow-arrow{display:none}.flow-step{max-width:none}}
+
+/* ============ 数据安全 ============ */
+.security-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:22px}
+.sec-item{display:flex;gap:14px;align-items:flex-start}
+.sec-item .icon-box{flex:0 0 42px;width:42px;height:42px;border:2px solid var(--ink);border-radius:10px;display:grid;place-items:center;background:var(--card);box-shadow:var(--shadow-sm)}
+.sec-item h3{font-size:16px;margin-bottom:4px}
+.sec-item p{margin:0;font-size:14px;color:var(--muted)}
+.sec-note{margin-top:30px;text-align:center;color:var(--muted);font-size:14px}
+.sec-note code{background:var(--paper-2);border:1.5px solid var(--line);border-radius:6px;padding:1px 8px;font-family:var(--mono);font-size:13px}
+
+/* ============ 部署 ============ */
+.deploy-grid{display:grid;grid-template-columns:1.2fr .9fr;gap:22px;align-items:stretch}
+@media (max-width:860px){.deploy-grid{grid-template-columns:1fr}}
+.deploy-card{display:flex;flex-direction:column}
+.deploy-card h3{display:flex;align-items:center;gap:10px}
+.deploy-card p{color:var(--muted);font-size:14.5px;margin:0 0 14px}
+.code-block{position:relative;background:var(--ink);color:#F5F1E6;border-radius:10px;padding:16px 18px;font-family:var(--mono);font-size:13.5px;line-height:1.8;overflow-x:auto;border:2px solid var(--ink)}
+.code-block .cm{color:#9A927C}
+.copy-btn{position:absolute;top:10px;right:10px;background:var(--accent);color:var(--ink);border:2px solid var(--ink);border-radius:8px;font-weight:700;font-size:12px;padding:4px 10px;cursor:pointer;font-family:var(--font)}
+.copy-btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.deploy-list{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}
+.deploy-list li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px}
+.deploy-list .tick{flex:0 0 20px;width:20px;height:20px;margin-top:3px;background:var(--green);border:2px solid var(--ink);border-radius:6px;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:800}
+.deploy-links{margin-top:auto;display:flex;gap:10px;flex-wrap:wrap}
+.deploy-links .btn{padding:9px 16px;font-size:14px;box-shadow:var(--shadow-sm)}
+
+/* ============ FAQ ============ */
+.faq-list{max-width:760px;margin:0 auto;display:grid;gap:14px}
+details{background:var(--card);border:2px solid var(--ink);border-radius:var(--radius);box-shadow:var(--shadow-sm);overflow:hidden}
+details[open]{box-shadow:var(--shadow)}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;font-weight:700;font-size:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:22px;font-weight:800;flex:0 0 auto;transition:transform .2s ease}
+details[open] summary::after{transform:rotate(45deg)}
+summary:focus-visible{outline:3px solid var(--blue);outline-offset:-4px}
+details .ans{padding:0 20px 18px;color:var(--muted);font-size:15px;margin:0}
+details .ans code{background:var(--paper-2);border:1.5px solid var(--line);border-radius:6px;padding:1px 7px;font-family:var(--mono);font-size:13px}
+
+/* ============ 尾部 CTA 与页脚 ============ */
+.cta-final{text-align:center}
+.cta-final .card{display:inline-block;max-width:640px}
+.cta-final h2{margin-bottom:10px}
+.cta-final p{color:var(--muted);margin:0 0 24px}
+footer{border-top:2px solid var(--ink);background:var(--paper-2);padding:36px 0 30px;margin-top:24px}
+.footer-grid{display:flex;flex-wrap:wrap;gap:20px 48px;justify-content:space-between;align-items:flex-start}
+footer h4{margin:0 0 10px;font-size:14px;letter-spacing:1px}
+footer ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+footer a{color:var(--ink);text-decoration:none;border-bottom:1.5px solid var(--line)}
+footer a:hover{border-bottom-color:var(--ink)}
+footer a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+footer .fine{margin-top:26px;padding-top:18px;border-top:1.5px dashed var(--line);font-size:12.5px;color:var(--muted);line-height:1.8}
+
+/* ============ 进场动效：滚动揭示，逐级延迟，可关闭 ============ */
+.reveal{opacity:0;transform:translateY(18px)}
+.reveal.is-visible{opacity:1;transform:none;transition:opacity .55s ease,transform .55s ease;transition-delay:var(--d,0ms)}
+@media (prefers-reduced-motion:reduce){
+  .reveal{opacity:1;transform:none}
+  .btn,.feat{transition:none}
+  .chip{animation:none}
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<header class="site-header" id="top">
+  <div class="header-inner">
+    <a class="brand" href="#top" aria-label="KOLFlow 首页">
+      <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="14" fill="#141414"/><rect x="17" y="16" width="9" height="32" rx="3" fill="#FAF6EE"/><path d="M43 16 L31 32 L43 48" stroke="#FAF6EE" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="45" y="6" width="13" height="13" rx="4" fill="#F6C445" stroke="#141414" stroke-width="3"/></svg>
+      KOLFlow
+    </a>
+    <nav class="main-nav" aria-label="主导航">
+      <a href="#features">功能亮点</a>
+      <a href="#lifecycle">商单旅程</a>
+      <a href="#security">数据安全</a>
+      <a href="#deploy">快速部署</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn" href="https://github.com/Panda-995/KOLFlow" rel="noopener">GitHub</a>
+      <a class="btn btn-primary" href="#deploy">快速部署</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ================= 首屏：定位 + 双 CTA + 关键数字 + 品牌形象 ================= -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container hero-grid">
+      <div>
+        <p class="hero-eyebrow"><span class="badge"><span class="dot" aria-hidden="true"></span>活跃开发中</span> 自托管 · 开源 AGPL-3.0 · v1.4.9</p>
+        <h1 id="hero-title">达人的商单管家<br><span class="hl">接单到结算，一站管理</span></h1>
+        <p class="hero-sub">KOLFlow 是面向内容创作者的商单流管理系统：商单、品牌、待办、账单、资产与数据报告一站式打理，部署在你自己的服务器或 NAS 上——<strong>数据始终归你所有</strong>。</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="#deploy">立即部署</a>
+          <a class="btn btn-lg" href="https://github.com/Panda-995/KOLFlow" rel="noopener">查看源码</a>
+        </div>
+        <dl class="hero-stats">
+          <div><dt>功能模块</dt><dd><span data-count="8">8</span> 大</dd></div>
+          <div><dt>使用端</dt><dd><span data-count="3">3</span> 端</dd></div>
+          <div><dt>CPU 架构</dt><dd><span data-count="2">2</span> 种</dd></div>
+          <div><dt>数据自有</dt><dd><span data-count="100">100</span>%</dd></div>
+        </dl>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+<div class="shot-wrap">
+          <div class="shot" aria-hidden="true">
+            <div class="shot-bar"><span class="shot-dot r"></span><span class="shot-dot y"></span><span class="shot-dot g"></span><span class="shot-title">KOLFlow · 仪表盘</span></div>
+            <div class="shot-body">
+              <div class="shot-stats">
+                <div class="s-stat"><span class="s-label">本月实收</span><span class="s-value">¥12,800</span><span class="s-delta up">▲ 较上月 +12%</span></div>
+                <div class="s-stat"><span class="s-label">进行中商单</span><span class="s-value">6 单</span><span class="s-delta">本周新增 2 单</span></div>
+              </div>
+              <div class="shot-chart">
+                <svg viewBox="0 0 300 96" preserveAspectRatio="none">
+                  <path d="M0 24 H300 M0 48 H300 M0 72 H300" stroke="#E7E0CE" stroke-width="1.5"/>
+                  <path d="M0 80 L50 72 L100 76 L150 60 L200 64 L250 42 L296 31 L296 96 L0 96 Z" fill="#F6C445" opacity=".38"/>
+                  <path d="M0 80 L50 72 L100 76 L150 60 L200 64 L250 42 L296 31" stroke="#141414" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="296" cy="31" r="4.5" fill="#141414"/>
+                </svg>
+                <div class="shot-chart-label">近 6 个月收入趋势</div>
+              </div>
+              <ul class="shot-list">
+                <li><span class="s-ic warn">⏰</span> 交稿提醒 · 小红书图文合作<em>3 天后</em></li>
+                <li><span class="s-ic ok">✓</span> 抖音开箱视频 · ¥2,000<em>待结算</em></li>
+                <li><span class="s-ic info">📦</span> B 站合集视频 · 发布链接已归档</li>
+              </ul>
+            </div>
+          </div>
+          <div class="chip-row">
+            <span class="chip chip-1">✓ ¥1,000 已结算</span>
+            <span class="chip chip-2">🔔 WebDAV 自动备份</span>
+            <span class="chip chip-3">📊 周报已生成</span>
+          </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 平台信任条 ================= -->
+  <div class="platform-strip" role="note" aria-label="支持的部署与使用方式">
+    <div class="container">
+      <span>Docker 多架构</span><span class="sep" aria-hidden="true"></span>
+      <span>绿联 UGOS Pro 应用中心</span><span class="sep" aria-hidden="true"></span>
+      <span>Android 客户端</span><span class="sep" aria-hidden="true"></span>
+      <span>电脑 / 手机浏览器</span><span class="sep" aria-hidden="true"></span>
+      <span>WebDAV 云备份</span>
+    </div>
+  </div>
+
+  <!-- ================= 核心卖点 ================= -->
+  <section id="features" aria-labelledby="sell-title">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="kicker">为什么选择 KOLFlow</span>
+        <h2 id="sell-title">把商单流水线，装进自己的服务器</h2>
+        <p>从接单、创作、发布到结算复盘，KOLFlow 用一条数据流替你记住每一笔合作的来龙去脉。</p>
+      </div>
+      <div class="grid-4">
+        <div class="card sell reveal" style="--d:0ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <h3>数据自有，私密可控</h3>
+          <p>部署在自己的服务器或 NAS，SQLite 单文件存储，支持一键导出备份——不把合作与财务数据交给第三方托管。</p>
+        </div>
+        <div class="card sell reveal" style="--d:80ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M18 15l3 3-3 3"/></svg></div>
+          <h3>接单到结算，一条流</h3>
+          <p>商单登记、模板复用、待办提醒、发布链接归档、账单自动派生、结算状态跟踪——一个系统覆盖完整合作周期。</p>
+        </div>
+        <div class="card sell reveal" style="--d:160ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+          <h3>洞察自动化</h3>
+          <p>仪表盘、月度趋势、品牌收益排行自动汇总；周报月报按周期生成通知，复盘不用再翻聊天记录。</p>
+        </div>
+        <div class="card sell reveal" style="--d:240ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></div>
+          <h3>开源免费，随需改造</h3>
+          <p>采用 GNU AGPL v3.0 开源，无订阅无锁定；代码公开可审计，欢迎按自己的工作流二次定制。</p>
+        </div>
+      </div>
+
+      <!-- ================= 功能模块 ================= -->
+      <div class="section-head reveal" style="margin-top:72px">
+        <span class="kicker">功能模块</span>
+        <h2>八个子模块，覆盖合作全流程</h2>
+        <p>模块之间数据自动联动：商单完成自动生成账单与待办，品牌收益自动汇总。</p>
+      </div>
+      <div class="grid-4">
+        <div class="card feat reveal" style="--d:0ms">
+          <span class="tag">核心</span>
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg></div>
+          <h3>商单管理</h3>
+          <p>合作类型、金额、平台、接单与交稿日期全量记录；状态流转清晰，常用合作一键套用模板。</p>
+        </div>
+        <div class="card feat reveal" style="--d:60ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M21 20c0-2.6-1.6-4.4-4-5.2"/></svg></div>
+          <h3>品牌与联系人</h3>
+          <p>品牌档案、多联系人、行业分类；自动统计每个品牌的合作单数与累计收益。</p>
+        </div>
+        <div class="card feat reveal" style="--d:120ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div>
+          <h3>待办与日历</h3>
+          <p>商单自动生成跟进待办，日历视图直观呈现每日接单与交稿安排，逾期临期主动提醒。</p>
+        </div>
+        <div class="card feat reveal" style="--d:180ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></div>
+          <h3>账单结算</h3>
+          <p>商单完成自动立账，支持结算、取消与重开；已结算与待结算分账清晰，不错过每一笔回款。</p>
+        </div>
+        <div class="card feat reveal" style="--d:240ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></div>
+          <h3>置换与资产</h3>
+          <p>置换商品、E 卡等非现金合作单独建档，记录售出金额与日期，实际收益一目了然。</p>
+        </div>
+        <div class="card feat reveal" style="--d:300ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 14v-3M12 14V8M17 14v-5"/></svg></div>
+          <h3>统计与周期报告</h3>
+          <p>仪表盘、月度趋势、平台分布、品牌排行；周报月报自动生成并送达，年度复盘有据可依。</p>
+        </div>
+        <div class="card feat reveal" style="--d:360ms">
+          <span class="tag">安全</span>
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0114-5l3 3M20 12a8 8 0 01-14 5l-3-3"/><path d="M21 4v4h-4M3 20v-4h4"/></svg></div>
+          <h3>备份与同步</h3>
+          <p>一键导出 JSON 备份，或通过 WebDAV 自动同步到坚果云等网盘；覆盖前自动留存历史副本。</p>
+        </div>
+        <div class="card feat reveal" style="--d:420ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></div>
+          <h3>多端与开放接口</h3>
+          <p>响应式网页 + Android 客户端随处访问；提供 API Key 外部接口，便于自动化与二次开发。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 一张商单的旅程 ================= -->
+  <section id="lifecycle" class="lifecycle" aria-labelledby="life-title">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="kicker">工作流</span>
+        <h2 id="life-title">一张商单的旅程</h2>
+        <p>登记一次，后续环节自动衔接——这就是 KOLFlow 的「商单流」。</p>
+      </div>
+      <div class="flow reveal">
+        <div class="flow-step"><span class="num" aria-hidden="true">1</span><h3>接单登记</h3><p>录入品牌、类型、金额与日期</p></div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-step"><span class="num" aria-hidden="true">2</span><h3>模板复用</h3><p>长期合作一键套用商单模板</p></div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-step"><span class="num" aria-hidden="true">3</span><h3>跟进创作</h3><p>自动生成待办，交稿临期提醒</p><span class="auto">自动</span></div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-step"><span class="num" aria-hidden="true">4</span><h3>发布归档</h3><p>发布链接与数据表现归入商单</p></div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-step"><span class="num" aria-hidden="true">5</span><h3>自动立账</h3><p>标记完成即生成待结算账单</p><span class="auto">自动</span></div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-step"><span class="num" aria-hidden="true">6</span><h3>结算复盘</h3><p>回款结算，收益计入品牌与报表</p><span class="auto">自动</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 数据安全 ================= -->
+  <section id="security" aria-labelledby="sec-title">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="kicker">数据安全</span>
+        <h2 id="sec-title">你的数据，只听你的</h2>
+        <p>自托管是KOLFlow 的底色：从传输加密到备份策略，每一步都不依赖第三方托管。</p>
+      </div>
+      <div class="security-grid">
+        <div class="sec-item reveal" style="--d:0ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg></div>
+          <div><h3>加密认证</h3><p>登录凭据使用 RSA-OAEP + AES-GCM 混合加密传输；支持账号级登录失败锁定。</p></div>
+        </div>
+        <div class="sec-item reveal" style="--d:80ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.7-5 6-5"/><path d="M15 11l2 2 4-4"/></svg></div>
+          <div><h3>多账号隔离</h3><p>多用户各自独立的数据空间，切换账号严格隔离；修改密码即时撤销旧会话。</p></div>
+        </div>
+        <div class="sec-item reveal" style="--d:160ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 17v3h16v-3"/></svg></div>
+          <div><h3>完整备份</h3><p>一键导出全部业务数据（v4 格式），恢复前预检并逐项说明影响，不静默覆盖。</p></div>
+        </div>
+        <div class="sec-item reveal" style="--d:240ms">
+          <div class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h12M4 12h12M4 17h8"/><circle cx="19" cy="7" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="19" cy="17" r="1.6"/></svg></div>
+          <div><h3>WebDAV 云同步</h3><p>按周期自动备份到坚果云等 WebDAV 网盘；写入前检测云端版本，覆盖前留存历史副本。</p></div>
+        </div>
+      </div>
+      <p class="sec-note reveal">备份文件为带版本号的 JSON，跨版本导入自动兼容校验；数据随时可迁出，<code>sqlite</code> 单文件即全部业务数据。</p>
+    </div>
+  </section>
+
+  <!-- ================= 部署 ================= -->
+  <section id="deploy" class="lifecycle" aria-labelledby="deploy-title">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="kicker">快速部署</span>
+        <h2 id="deploy-title">三种方式，五分钟跑起来</h2>
+        <p>Docker 示例使用 3000 端口，绿联 UGOS Pro 默认使用 3441 端口。迁移时请先导出 JSON 备份。</p>
+      </div>
+      <div class="deploy-grid">
+        <div class="card deploy-card reveal">
+          <h3>Docker <span class="badge">amd64 / arm64</span></h3>
+          <p>在 Bash 中运行下方命令。首次部署需要 OpenSSL 生成密钥和邀请码，配置保存在当前目录的 <code>kolflow.env</code>。请妥善保管，勿上传或分享。数据保存在 <code style="font-family:var(--mono)">./data</code> 目录。镜像发布于 GHCR 与 Docker Hub。</p>
+          <div class="code-block">
+            <button class="copy-btn" type="button" data-copy>复制</button>
+<pre style="margin:0;white-space:pre-wrap;word-break:break-all"><span class="cm"># 拉取并启动（数据保存在 ./data）</span>
+(
+  set -eu
+  umask 077
+  if [ ! -e kolflow.env ]; then
+    secret=$(openssl rand -hex 32)
+    invite=$(openssl rand -hex 12)
+    printf 'JWT_SECRET=%s\nINVITE_CODE=%s\n' "$secret" "$invite" &gt; kolflow.env
+  fi
+  grep -q '^JWT_SECRET=.' kolflow.env
+  grep -q '^INVITE_CODE=.' kolflow.env
+  docker run -d --name kolflow \
+  --env-file ./kolflow.env \
+  -p 3000:3000 \
+  -v "$PWD/data:/app/data" \
+  ghcr.io/panda-995/kolflow:latest
+)</pre>
+          </div>
+          <p style="margin:14px 0 0;font-size:13.5px">启动后访问 <code style="font-family:var(--mono)">http://localhost:3000</code>，使用 kolflow.env 中的 INVITE_CODE 注册。重建容器时请保留原配置文件和数据目录。</p>
+          <div class="deploy-links">
+            <a class="btn" href="https://github.com/Panda-995/KOLFlow#deployment" rel="noopener">部署文档</a>
+            <a class="btn" href="https://github.com/Panda-995/KOLFlow/pkgs/container/kolflow" rel="noopener">镜像仓库</a>
+          </div>
+        </div>
+        <div style="display:grid;gap:22px;align-content:start">
+          <div class="card deploy-card reveal" style="--d:80ms">
+            <h3>绿联 UGOS Pro</h3>
+            <p>应用中心一键安装，双架构安装包；可选自定义数据文件夹，启动时自动检查目录权限。</p>
+            <div class="deploy-links">
+              <a class="btn" href="https://github.com/Panda-995/KOLFlow/releases/latest" rel="noopener">下载 UPK</a>
+            </div>
+          </div>
+          <div class="card deploy-card reveal" style="--d:160ms">
+            <h3>Android 客户端</h3>
+            <ul class="deploy-list">
+              <li><span class="tick" aria-hidden="true">✓</span>连接自行部署的 KOLFlow 服务</li>
+              <li><span class="tick" aria-hidden="true">✓</span>支持填写服务端地址，复用 Web 账号</li>
+            </ul>
+            <div class="deploy-links">
+              <a class="btn" href="https://github.com/Panda-995/KOLFlow/releases/latest" rel="noopener">下载 APK</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FAQ ================= -->
+  <section id="faq" aria-labelledby="faq-title">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="kicker">常见问题</span>
+        <h2 id="faq-title">你可能想问</h2>
+      </div>
+      <div class="faq-list reveal">
+        <details>
+          <summary>KOLFlow 收费吗？</summary>
+          <p class="ans">完全免费开源，采用 GNU AGPL v3.0 许可证。自托管没有任何订阅或功能锁定，源代码公开可审计。</p>
+        </details>
+        <details>
+          <summary>我的数据存在哪里？</summary>
+          <p class="ans">全部存在你自己的服务器或 NAS 上，业务数据为单个 SQLite 文件；随时可一键导出 JSON 备份迁移到其他环境，不受任何平台绑定。</p>
+        </details>
+        <details>
+          <summary>支持哪些部署方式？</summary>
+          <p class="ans">Docker（amd64 / arm64 多架构镜像）、绿联 UGOS Pro 应用中心安装包，以及源码运行。Android 客户端可从 GitHub Releases 下载，连接你自行部署的服务使用。</p>
+        </details>
+        <details>
+          <summary>支持多账号吗？家人或团队能一起用吗？</summary>
+          <p class="ans">支持多用户，账号之间数据严格隔离；可在部署时设置注册邀请码，控制谁能注册使用你的实例。</p>
+        </details>
+        <details>
+          <summary>手机上好用吗？</summary>
+          <p class="ans">网页端完全响应式，手机浏览器即可日常使用；也可以安装 Android 客户端，体验更接近原生应用。</p>
+        </details>
+        <details>
+          <summary>怎么备份数据？换设备怎么办？</summary>
+          <p class="ans">设置页可一键导出完整备份（JSON，v4 格式），也可配置 WebDAV（如坚果云）按周期自动同步。换设备时把数据目录整个复制，或用备份文件恢复即可，覆盖前系统会预检并提示影响范围。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 尾部行动召唤 ================= -->
+  <section class="cta-final" aria-labelledby="cta-title">
+    <div class="container">
+      <div class="card reveal">
+        <h2 id="cta-title">准备好把商单管起来了吗？</h2>
+        <p>五分钟部署，从此每一笔合作都有迹可循。</p>
+        <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
+          <a class="btn btn-primary btn-lg" href="#deploy">立即部署</a>
+          <a class="btn btn-lg" href="https://github.com/Panda-995/KOLFlow" rel="noopener">GitHub 仓库</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div style="max-width:320px">
+        <h4>KOLFlow</h4>
+        <p style="font-size:13.5px;color:var(--muted);margin:0">达人商单流管理系统。自托管、开源，让每一笔合作都有迹可循。</p>
+      </div>
+      <nav aria-label="页脚链接">
+        <h4>链接</h4>
+        <ul>
+          <li><a href="https://kolflow.hicp.fun/">官方网站</a></li>
+          <li><a href="https://github.com/Panda-995/KOLFlow" rel="noopener">GitHub 源码</a></li>
+          <li><a href="https://github.com/Panda-995/KOLFlow/releases/latest" rel="noopener">下载最新版</a></li>
+          <li><a href="https://github.com/Panda-995/KOLFlow/issues" rel="noopener">问题反馈</a></li>
+        </ul>
+      </nav>
+      <div>
+        <h4>作者</h4>
+        <ul>
+          <li><a href="https://github.com/Panda-995" rel="noopener">熊猫不是猫QAQ</a></li>
+          <li><a href="https://post.smzdm.com/p/a6zg63m0/" rel="noopener">使用教程</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="fine">
+      KOLFlow 采用 GNU AGPL v3.0 许可证开源 · © <span id="year">2026</span> 熊猫不是猫QAQ<br>
+      KOLFlow 为独立开发的开源项目，与页面提及的第三方品牌（Docker、绿联 UGOS Pro、坚果云、Android 等）无隶属或合作关系。Android 客户端需连接用户自行部署的 KOLFlow 服务使用。
+    </p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* 页脚年份 */
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  /* 导航滚动加边框 */
+  var header = document.querySelector('.site-header');
+  var onScroll = function () { header.classList.toggle('scrolled', window.scrollY > 8); };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  /* 滚动揭示：进入视口后逐级进场 */
+  var revealEls = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
+  var showAll = function () {
+    revealEls.forEach(function (el) { el.classList.add('is-visible'); });
+  };
+  if (reduced || !('IntersectionObserver' in window)) {
+    showAll();
+  } else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    revealEls.forEach(function (el) { io.observe(el); });
+  }
+
+  /* 数字滚动：统计数字进入视口时从 0 数到目标值 */
+  var counters = Array.prototype.slice.call(document.querySelectorAll('[data-count]'));
+  var animateCount = function (el) {
+    var target = parseInt(el.getAttribute('data-count'), 10);
+    if (reduced || !('requestAnimationFrame' in window) || target <= 0) { el.textContent = String(target); return; }
+    var started = null, duration = 900;
+    var step = function (ts) {
+      if (started === null) started = ts;
+      var p = Math.min((ts - started) / duration, 1);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(target * eased));
+      if (p < 1) window.requestAnimationFrame(step);
+    };
+    window.requestAnimationFrame(step);
+  };
+  if ('IntersectionObserver' in window && !reduced) {
+    var cio = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { animateCount(entry.target); cio.unobserve(entry.target); }
+      });
+    }, { threshold: 0.4 });
+    counters.forEach(function (el) { cio.observe(el); });
+  } else {
+    counters.forEach(function (el) { el.textContent = el.getAttribute('data-count'); });
+  }
+
+  /* 复制部署命令 */
+  var btn = document.querySelector('[data-copy]');
+  if (btn) {
+    var reset = function () {
+      btn.textContent = '复制';
+      window.setTimeout(function () { btn.textContent = '复制'; }, 100);
+    };
+    btn.addEventListener('click', function () {
+      var code = document.querySelector('.code-block pre').textContent.replace(/^#\s*[^\n]*\n/, '').trim();
+      var done = function () {
+        btn.textContent = '已复制 ✓';
+        window.setTimeout(reset, 1600);
+      };
+      var manualCopy = function () {
+        var range = document.createRange();
+        range.selectNodeContents(document.querySelector('.code-block pre'));
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        btn.textContent = '已选中，请手动复制';
+        window.setTimeout(reset, 3200);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done, manualCopy);
+      } else {
+        manualCopy();
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

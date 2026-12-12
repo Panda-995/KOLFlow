@@ -207,6 +207,10 @@ export default function Assets() {
   const [imageLoading, setImageLoading] = useState(false);
   const [imageLoadError, setImageLoadError] = useState(false);
   const [selectedImage, setSelectedImage] = useState(0);
+  const createSession = useFormSessionGuard();
+  const editSession = useFormSessionGuard();
+  const [creating, setCreating] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
   const imageSession = useFormSessionGuard();
   const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; asset: Asset | null }>({ isOpen: false, asset: null });
   const [loading, setLoading] = useState(true);
@@ -256,6 +260,8 @@ export default function Assets() {
   }, [assets, searchTerm, brandFilter, yearFilter, monthFilter]);
 
   const handleEdit = (asset: Asset) => {
+    editSession.invalidateFormSession();
+    setSavingEdit(false);
     setEditingAsset(asset);
     setEditForm({
       productName: asset.productName,
@@ -266,7 +272,9 @@ export default function Assets() {
   };
 
   const handleSaveEdit = async () => {
-    if (!editingAsset) return;
+    if (!editingAsset || savingEdit) return;
+    const session = editSession.captureFormSession();
+    setSavingEdit(true);
     try {
       await updateAsset(editingAsset.id, {
         productName: editForm.productName,
@@ -274,20 +282,27 @@ export default function Assets() {
         saleStatus: editForm.saleStatus,
         soldAmount: editForm.saleStatus === 'sold' ? (Number(editForm.soldAmount) || 0) : 0
       });
+      if (!editSession.isFormSessionCurrent(session)) return;
       showToast('资产已更新');
       setEditingAsset(null);
     } catch {
-      showToast('更新失败', 'error');
+      if (editSession.isFormSessionCurrent(session)) showToast('更新失败', 'error');
+    } finally {
+      if (editSession.isFormSessionCurrent(session)) setSavingEdit(false);
     }
   };
 
   const openCreateModal = () => {
+    createSession.invalidateFormSession();
+    setCreating(false);
     setCreateForm(createAssetInitialForm);
     setIsCustomBrand(false);
     setIsCreateModalOpen(true);
   };
 
   const closeCreateModal = () => {
+    createSession.invalidateFormSession();
+    setCreating(false);
     setCreateForm(createAssetInitialForm);
     setIsCustomBrand(false);
     setIsCreateModalOpen(false);
@@ -296,11 +311,14 @@ export default function Assets() {
   const handleCreateAsset = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (creating) return;
     if (!createForm.productName.trim()) {
       showToast('请填写资产名称', 'warning');
       return;
     }
 
+    const session = createSession.captureFormSession();
+    setCreating(true);
     try {
       await addAsset({
         productName: createForm.productName.trim(),
@@ -309,10 +327,10 @@ export default function Assets() {
         saleStatus: createForm.saleStatus,
         soldAmount: createForm.saleStatus === 'sold' ? (Number(createForm.soldAmount) || 0) : 0
       });
-      showToast('资产已创建');
-      closeCreateModal();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : '创建失败', 'error');
+      if (createSession.isFormSessionCurrent(session)) closeCreateModal();
+    } catch {
+      // addAsset already reported the error.
+      if (createSession.isFormSessionCurrent(session)) setCreating(false);
     }
   };
 
@@ -441,7 +459,7 @@ export default function Assets() {
         </div>
       </div>
 
-      <div className="card-sketch p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-panda-white">
+      <div className="card-sketch p-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-panda-white">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
           <div className="relative flex-1 max-w-xs">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600" />
@@ -453,12 +471,12 @@ export default function Assets() {
               className="w-full form-control form-control-sm pl-8"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 min-w-0">
             <Select
               value={brandFilter}
               onChange={setBrandFilter}
               size="sm"
-              className="w-32 flex-shrink-0"
+              className="col-span-2 min-w-0 sm:w-32"
               aria-label="按品牌筛选"
               options={[{ value: 'all', label: '全部品牌' }, ...brandOptions.map(brand => ({ value: brand, label: brand }))]}
             />
@@ -466,7 +484,7 @@ export default function Assets() {
               value={yearFilter}
               onChange={setYearFilter}
               size="sm"
-              className="w-28 flex-shrink-0"
+              className="min-w-0 sm:w-28"
               aria-label="按资产创建年份筛选"
               options={[{ value: ALL_YEARS, label: '全部年份' }, ...availableYears.map(year => ({ value: year, label: `${year}年` }))]}
             />
@@ -474,7 +492,7 @@ export default function Assets() {
               value={monthFilter}
               onChange={setMonthFilter}
               size="sm"
-              className="w-24 flex-shrink-0"
+              className="min-w-0 sm:w-24"
               aria-label="按资产创建月份筛选"
               options={[{ value: ALL_MONTHS, label: '全年' }, ...monthOptions.map(option => ({ value: option.value, label: option.label }))]}
             />
@@ -532,14 +550,14 @@ export default function Assets() {
                       ) : (
                         <input
                           type="text"
-                          value={editForm.productName}
+                          aria-label="产品名称" value={editForm.productName}
                           onChange={e => setEditForm({ ...editForm, productName: e.target.value })}
                           className="w-full form-control form-control-xs"
                         />
                       )}
                       <input
                         type="number"
-                        value={editForm.productValue}
+                        aria-label="资产价值" min="0" step="0.01" inputMode="decimal" value={editForm.productValue}
                         onChange={e => setEditForm({ ...editForm, productValue: e.target.value })}
                         className="w-full form-control form-control-xs"
                       />
@@ -554,15 +572,15 @@ export default function Assets() {
                       {editForm.saleStatus === 'sold' && (
                         <input
                           type="number"
-                          value={editForm.soldAmount}
+                          aria-label="已出金额" min="0" step="0.01" inputMode="decimal" value={editForm.soldAmount}
                           onChange={e => setEditForm({ ...editForm, soldAmount: e.target.value })}
                           placeholder="已出金额"
                           className="w-full form-control form-control-xs"
                         />
                       )}
                       <div className="flex gap-1">
-                        <button onClick={handleSaveEdit} className="p-1 text-success hover:bg-green-50 rounded"><Check size={14} /></button>
-                        <button onClick={() => setEditingAsset(null)} className="p-1 text-gray-600 hover:bg-panda-black/5 rounded"><X size={14} /></button>
+                        <button aria-label="保存资产" disabled={savingEdit} onClick={handleSaveEdit} className="p-1 text-success hover:bg-green-50 rounded"><Check size={14} /></button>
+                        <button aria-label="取消编辑" onClick={() => { editSession.invalidateFormSession(); setEditingAsset(null); }} className="p-1 text-gray-600 hover:bg-panda-black/5 rounded"><X size={14} /></button>
                       </div>
                     </div>
                   ) : (
@@ -592,7 +610,7 @@ export default function Assets() {
                 <button
                   onClick={() => handleEdit(asset)}
                   className="p-1.5 text-gray-600 hover:text-panda-black hover:bg-panda-black/10 rounded-lg transition-colors"
-                  title="编辑"
+                  aria-label={`编辑资产 ${asset.productName}`} title="编辑"
                 >
                   <Pencil size={14} />
                 </button>
@@ -716,12 +734,12 @@ export default function Assets() {
           <div className="pt-3 flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setIsCreateModalOpen(false)}
+              onClick={closeCreateModal}
               className="btn-secondary py-2 px-4"
             >
               取消
             </button>
-            <button type="submit" className="btn-sketch py-2 px-4">创建</button>
+            <button type="submit" disabled={creating} className="btn-sketch py-2 px-4">{creating ? '创建中…' : '创建'}</button>
           </div>
         </form>
       </Modal>

@@ -195,44 +195,55 @@ export default function Todos() {
     calendarData.forEach((dayData, index) => {
       const { date, isCurrentMonth, todos: dayTodos, orders: dayOrders } = dayData;
       const formattedDate = format(date, "d");
+      const dayLabel = format(date, 'yyyy-MM-dd');
+      const count = dayTodos.length + dayOrders.length;
+      const openDay = () => {
+        setSelectedDate(date);
+        setIsSummaryModalOpen(true);
+      };
 
       days.push(
         <div
           className={clsx(
-            "min-h-[100px] border-2 border-panda-black/10 p-2 flex flex-col gap-1 transition-all group relative bg-panda-white",
+            "min-w-0 lg:min-h-[100px] border border-panda-black/10 lg:p-2 flex flex-col gap-1 transition-all group relative bg-panda-white",
             isCurrentMonth ? "bg-panda-white" : "bg-gray-50/50 text-gray-600",
             isSameDay(date, new Date()) ? "border-panda-black bg-panda-black/5" : ""
           )}
           key={date.toString()}
         >
-          <div className="flex justify-between items-center mb-1">
-            <span className={clsx(
+          <button type="button" className="lg:hidden min-h-14 w-full text-xs flex flex-col items-center justify-center gap-1"
+            aria-label={`查看 ${dayLabel} 日程，${count} 项`} onClick={openDay}>
+            <span className={clsx(isCurrentMonth ? 'font-bold' : 'text-gray-600', isSameDay(date, new Date()) && 'underline')}>{formattedDate}</span>
+            <span className="text-[10px] text-info">{count ? `${count}项` : '—'}</span>
+          </button>
+          <div className="hidden lg:flex justify-between items-center mb-1">
+            <button type="button" aria-label={`查看 ${dayLabel} 日程，${count} 项`} onClick={openDay} className={clsx(
               "text-sm font-bold w-7 h-7 flex items-center justify-center rounded-full transition-colors",
               isSameDay(date, new Date()) ? "bg-panda-black text-panda-white" : "text-panda-black"
             )}>
               {formattedDate}
-            </span>
+            </button>
             <button
               onClick={() => {
                 invalidateFormSession();
                 setFormData({ ...formData, dueDate: format(date, 'yyyy-MM-dd') });
                 setIsModalOpen(true);
               }}
-              aria-label={`在 ${formattedDate} 日新建任务`}
+              aria-label={`在 ${dayLabel} 新建任务`}
               className="max-md:opacity-100 opacity-0 group-hover:opacity-100 hover-visible p-1 hover:bg-panda-black/10 rounded-md transition-all text-gray-600 hover:text-panda-black"
             >
               <Plus size={14} />
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto space-y-1 no-scrollbar">
+          <div className="hidden lg:block flex-1 space-y-1">
             {/* 显示商单 */}
-            {dayOrders.map(order => {
+            {dayOrders.slice(0, 2).map(order => {
               const isAccept = order.acceptDate && isSameDay(parseISO(order.acceptDate), date);
               return (
-                <div
+                <button type="button" onClick={openDay}
                   key={order.id}
                   className={clsx(
-                    "text-[10px] p-1 rounded-lg border-l-2 truncate flex items-center gap-1",
+                    "w-full text-xs p-1 rounded-lg border-l-2 truncate flex items-center gap-1",
                     isAccept
                       ? "bg-success/10 text-success border-success"
                       : "bg-warning/10 text-warning border-warning"
@@ -241,17 +252,17 @@ export default function Todos() {
                 >
                   <Package size={10} />
                   <span className="truncate">{order.title}</span>
-                </div>
+                </button>
               );
             })}
             {/* 显示待办 */}
             {dayTodos.slice(0, 3 - Math.min(dayOrders.length, 2)).map(todo => (
-              <div
+              <button type="button"
                 key={todo.id}
-                onClick={() => toggleTodo(todo.id)}
+                onClick={openDay}
                 title={todo.content}
                 className={clsx(
-                  "text-[10px] p-1 rounded cursor-pointer truncate transition-all border-l-2 flex items-center gap-1",
+                  "w-full text-xs p-1 rounded cursor-pointer truncate transition-all border-l-2 flex items-center gap-1",
                   todo.completed ? "bg-gray-100 text-gray-600 line-through border-gray-300" :
                   todo.priority === 'high' ? "bg-danger/5 text-danger border-danger" :
                   todo.priority === 'medium' ? "bg-warning/5 text-warning border-warning" :
@@ -259,14 +270,11 @@ export default function Todos() {
                 )}
               >
                 <span className="truncate">{todo.content}</span>
-              </div>
+              </button>
             ))}
             {(dayTodos.length + dayOrders.length > 3) && (
               <button
-                onClick={() => {
-                  setSelectedDate(date);
-                  setIsSummaryModalOpen(true);
-                }}
+                onClick={openDay}
                 className="text-[10px] text-gray-500 hover:text-panda-black font-medium w-full text-left px-1"
               >
                 还有 {dayTodos.length + dayOrders.length - 3} 项...
@@ -287,7 +295,7 @@ export default function Todos() {
     });
 
     return <div className="border-2 border-panda-black/20 rounded-2xl overflow-hidden">{rows}</div>;
-  }, [calendarData, toggleTodo, formData, invalidateFormSession]);
+  }, [calendarData, formData, invalidateFormSession]);
 
   if (loadState === 'loading') return <div key="loading" role="status" className="card-pixel p-6"><h1 className="text-lg font-bold mb-3">任务与日程</h1>正在加载待办…</div>;
   if (loadState === 'error') return <div key="error" role="alert" className="card-pixel p-6"><h1 className="text-lg font-bold mb-3">任务与日程</h1>待办数据加载失败，请检查连接后重试。<button type="button" className="ml-3 underline" onClick={() => void retryLoad()}>重试</button></div>;
@@ -431,7 +439,7 @@ export default function Todos() {
                     )}
                   >
                     <button
-                      onClick={() => toggleTodo(todo.id)}
+                      onClick={() => void toggleTodo(todo.id).catch(() => {})}
                       aria-label={todo.completed ? `标记未完成 ${todo.content}` : `标记完成 ${todo.content}`}
                       className={clsx(
                         "w-6 h-6 rounded-lg border-2 flex items-center justify-center flex-shrink-0 transition-all",
@@ -628,7 +636,7 @@ export default function Todos() {
                       <Package size={12} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-panda-black truncate">{order.title}</p>
+                      <p className="text-sm font-bold text-panda-black [overflow-wrap:anywhere]">{order.title}</p>
                       <div className="flex items-center gap-2 mt-1">
                         <span className={clsx(
                           "text-[10px] px-2 py-0.5 rounded-full font-bold",
@@ -656,7 +664,8 @@ export default function Todos() {
                     )}
                   >
                     <button
-                      onClick={() => toggleTodo(todo.id)}
+                      onClick={() => void toggleTodo(todo.id).catch(() => {})}
+                      aria-label={`${todo.completed ? '标记未完成' : '标记完成'} ${todo.content}`}
                       className={clsx(
                         "w-5 h-5 rounded-lg border-2 flex items-center justify-center flex-shrink-0 transition-all",
                         todo.completed ? "bg-panda-black border-panda-black text-panda-white" : "border-gray-300 text-transparent hover:border-panda-black"
@@ -666,7 +675,7 @@ export default function Todos() {
                     </button>
                     <div className="flex-1 min-w-0">
                       <p className={clsx(
-                        "text-sm font-bold transition-all",
+                        "text-sm font-bold [overflow-wrap:anywhere] transition-all",
                         todo.completed ? "line-through text-gray-500" : "text-panda-black"
                       )}>
                         {todo.content}
@@ -707,6 +716,13 @@ export default function Todos() {
           )}
         </div>
         <div className="pt-6 flex justify-end">
+          <button className="btn-primary px-4 py-2" onClick={() => {
+            if (!selectedDate) return;
+            setIsSummaryModalOpen(false);
+            invalidateFormSession();
+            setFormData({ ...formData, dueDate: format(selectedDate, 'yyyy-MM-dd') });
+            setIsModalOpen(true);
+          }}>当天新建任务</button>
           <button onClick={() => setIsSummaryModalOpen(false)} className="btn-secondary px-6 py-2.5">关闭</button>
         </div>
       </Modal>

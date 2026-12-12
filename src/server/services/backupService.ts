@@ -8,7 +8,7 @@ import { readSheet } from 'read-excel-file/node';
 import { parse as parseCsv } from 'csv-parse/sync';
 import { EXCEL_FIELD_MAP, ORDER_TYPE_MAP, ORDER_STATUS_MAP } from '../routes/utils/constants.js';
 import { formatLocalDate, generateOrderNo, isValidDateOnly, safeJsonParse } from '../routes/utils/helpers.js';
-import { syncOrderDerivedRecords, type OrderRow } from './orderService.js';
+import { syncOrderTodo, syncOrderDerivedRecords, type OrderRow } from './orderService.js';
 import { ApiError } from './errors.js';
 
 export type ImportRow = Record<string, unknown>;
@@ -135,15 +135,18 @@ export const analyzeImportPayload = (userId: string, rawPayload: unknown): Impor
   // 说明文件已损坏或被手工改坏，此时宁可拒绝也不要静默清零。
   if (backupVersion !== null && backupVersion >= 3) {
     const numericAmountFields: Array<[string, string[]]> = [
-      ['orders', ['actualAmount', 'expectedAmount']],
-      ['payments', ['amount']],
-      ['assets', ['productValue', 'soldAmount']],
+      ['orders', ['actualAmount', 'expectedAmount', 'productValue', 'amount', 'value']],
+      ['orderTemplates', ['actualAmount', 'productValue']],
+      ['paidPromotions', ['amount']],
+      ['payments', ['amount', 'actualAmount']],
+      ['assets', ['productValue', 'soldAmount', 'value']],
     ];
     for (const [collection, fields] of numericAmountFields) {
       for (const item of collections[collection as ImportCollection]) {
         for (const field of fields) {
           const value = item?.[field];
-          if (typeof value === 'string' && value.trim() !== '' && !Number.isFinite(Number(value.replace(/[,，\s]/g, '').replace(/[¥￥$]/g, '')))) {
+          const parsed = parseImportAmount(value);
+          if (!Number.isFinite(parsed)) {
             throw new ApiError(`备份中存在无法解析的金额（${collection}.${field}: ${value}），已拒绝导入以免数据被清零`);
           }
         }
@@ -376,8 +379,7 @@ const analyzeAdjustments = (collections: Record<ImportCollection, ImportRow[]>):
   };
   const amountIsInvalid = (value: unknown): boolean => {
     if (value === undefined || value === null || value === '') return false;
-    const cleaned = typeof value === 'string' ? value.replace(/[,，\s]/g, '').replace(/[¥￥$]/g, '') : value;
-    const num = Number(cleaned);
+    const num = parseImportAmount(value);
     return !Number.isFinite(num) || num < 0;
   };
   const dateIsInvalid = (value: unknown): boolean => (
@@ -483,6 +485,21 @@ export const parseUploadedOrderFile = async (file: { originalname: string; path:
   throw new Error('不支持的文件格式');
 };
 
+// Preview and persistence must interpret spreadsheet-style amounts identically.
+export const parseImportAmount = (value: unknown): number => {
+  if (value == null || value === '') return 0;
+  if (typeof value === 'number') return value;
+  if (typeof value !== 'string') return NaN;
+  const cleaned = value.trim().replace(/^[¥￥$]\s*/, '');
+  if (!/^[+-]?(?:\d+|\d{1,3}(?:[,，]\d{3})+)(?:\.\d+)?$/.test(cleaned)) return NaN;
+  return Number(cleaned.replace(/[,，]/g, ''));
+};
+
+export const clampAmount = (value: unknown): number => {
+  const amount = parseImportAmount(value);
+  return Number.isFinite(amount) && amount > 0 ? Math.min(amount, 99999999) : 0;
+};
+
 const normalizeStringArray = (value: unknown): string[] => {
   if (Array.isArray(value)) {
     return value.map(item => String(item).trim().slice(0, 30)).filter(Boolean);
@@ -585,15 +602,6 @@ export const insertImportedOrder = (
     ? mappedRow.brandName.trim().slice(0, 50)
     : (typeof mappedRow.brand === 'string' && mappedRow.brand.trim() ? mappedRow.brand.trim().slice(0, 50) : null);
   const platforms = normalizeStringArray(mappedRow.platforms ?? mappedRow.platform).slice(0, 10);
-  const clampAmount = (value: unknown): number => {
-    // 兼容 CSV 常见的千分位与货币符号格式（如 "1,000"、"¥100"）
-    const cleaned = typeof value === 'string'
-      ? value.replace(/[,，\s]/g, '').replace(/[¥￥$]/g, '')
-      : value;
-    const num = Number(cleaned);
-    if (!Number.isFinite(num) || num <= 0) return 0;
-    return Math.min(num, 99999999);
-  };
   const expectedAmount = clampAmount(mappedRow.expectedAmount ?? mappedRow.actualAmount ?? mappedRow.amount ?? 0);
   const actualAmount = clampAmount(mappedRow.actualAmount ?? mappedRow.amount ?? mappedRow.expectedAmount ?? 0);
   const productValue = clampAmount(mappedRow.productValue ?? mappedRow.value ?? 0);
@@ -607,7 +615,7 @@ export const insertImportedOrder = (
   const productName = typeof mappedRow.productName === 'string' && mappedRow.productName.trim()
     ? mappedRow.productName.trim().slice(0, 100)
     : null;
-  const products = mappedRow.products === undefined || mappedRow.products === null ? null : validateOrderProducts(mappedRow.products);
+  const products = mappedRow.products == null || mappedRow.products === '' ? null : validateOrderProducts(mappedRow.products);
   const summary = products && hasOrderProducts(safeType) ? summarizeProducts(products) : { productName, productValue };
   const createdAt = mappedRow.createdAt || new Date().toISOString();
 
@@ -633,31 +641,11 @@ export const insertImportedOrder = (
     createdAt,
   );
 
-  const brand = brandName
-    ? db.prepare('SELECT id FROM brands WHERE name = ? AND userId = ?').get(brandName, userId) as { id: string } | undefined
-    : null;
-  // 完整备份恢复时跳过自动重建待办：备份中已包含原始待办（含用户手动改过的完成状态），
-  // 重建会生成新 ID 并把完成状态重置为商单状态。
-  if (!options.skipTodo) {
-    db.prepare(`
-      INSERT INTO todos (id, userId, content, priority, category, completed, dueDate, orderId, brandId)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      uuidv4(),
-      userId,
-      `商单任务: ${title}`,
-      'high',
-      brandName,
-      safeStatus === 'completed' ? 1 : 0,
-      submitDate,
-      id,
-      brand?.id || null,
-    );
-  }
-
   const order = db.prepare('SELECT * FROM orders WHERE id = ? AND userId = ?').get(id, userId) as OrderRow;
   if (options.syncDerived !== false) {
     syncOrderDerivedRecords(order, userId);
+  } else if (!options.skipTodo) {
+    syncOrderTodo(order, userId);
   }
   return id;
 };

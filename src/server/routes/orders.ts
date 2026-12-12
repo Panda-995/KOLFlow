@@ -47,6 +47,8 @@ router.post('/', (req, res) => {
       productName,
       productValue,
       products,
+      requestId: req.body.requestId,
+      ensureBrand: req.body.ensureBrand === true,
       operationDate
     });
 
@@ -78,6 +80,7 @@ router.put('/:id', (req, res) => {
       productName,
       productValue,
       products,
+      ensureBrand: req.body.ensureBrand === true,
       operationDate
     });
 

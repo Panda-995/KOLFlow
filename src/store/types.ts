@@ -32,7 +32,7 @@ export interface AppState {
   // 商单与模板
   fetchOrders: () => Promise<void>;
   refreshOrders: () => Promise<void>;
-  addOrder: (order: Partial<Order>) => Promise<void>;
+  addOrder: (order: Partial<Order>, requestId?: string) => Promise<void>;
   updateOrder: (id: string, order: Partial<Order>) => Promise<void>;
   updateOrderStatus: (id: string, status: OrderStatus) => Promise<void>;
   deleteOrder: (id: string) => Promise<void>;

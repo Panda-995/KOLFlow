@@ -6,7 +6,6 @@ import { useProgressiveList } from '../hooks/useProgressiveList';
 import { useFormSessionGuard } from '../hooks/useFormSessionGuard';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
-import { useToast } from '../components/Toast';
 import { clsx } from 'clsx';
 import Select from '../components/common/Select';
 import { ALL_MONTHS, ALL_YEARS, formatLocalDate, getAvailableYears, matchesYearMonth, monthOptions } from '../lib/dateFilter';
@@ -36,7 +35,6 @@ const isSettledPaymentInMonth = (payment: Payment, year: number, monthIndex: num
 
 export default function Billing() {
   const { payments, fetchPayments, addPayment, settlePayment, updatePayment, deletePayment } = useStore();
-  const { showToast } = useToast();
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const loadPayments = useCallback(async () => {
     setLoadState('loading');
@@ -49,6 +47,8 @@ export default function Billing() {
   }, [fetchPayments]);
   useEffect(() => { void loadPayments(); }, [loadPayments]);
   const [searchParams, setSearchParams] = useSearchParams();
+  const targetPayment = searchParams.get('id');
+  const targetOrder = searchParams.get('orderNo');
   const monthParam = searchParams.get('month');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -124,8 +124,8 @@ export default function Billing() {
       setIsModalOpen(false);
       setEditingPayment(null);
       setFormData({ orderNo: '', brand: '', amount: '', type: 'pending', dueDate: '', settledDate: '', method: '' });
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : '操作失败', 'error');
+    } catch {
+      // The payment store already reported this failure.
     } finally {
       setIsSubmitting(false);
     }
@@ -197,6 +197,8 @@ export default function Billing() {
   }, [payments]);
 
   const scopedPayments = useMemo(() => {
+    if (targetPayment) return payments.filter(p => p.id === targetPayment);
+    if (targetOrder) return payments.filter(p => p.orderNo === targetOrder);
     const searchLower = searchTerm.trim().toLowerCase();
 
     return payments.filter(payment => {
@@ -215,18 +217,19 @@ export default function Billing() {
 
       return matchesDate && matchesBrand && matchesSearch;
     });
-  }, [payments, yearFilter, monthFilter, brandFilter, searchTerm]);
+  }, [payments, yearFilter, monthFilter, brandFilter, searchTerm, targetPayment, targetOrder]);
 
   const totalSettled = sumMoney(scopedPayments.filter(p => p.type === 'settled'), p => p.amount);
   const totalPending = sumMoney(scopedPayments.filter(p => p.type === 'pending'), p => p.amount);
-  const showMonthChange = yearFilter === ALL_YEARS && monthFilter === ALL_MONTHS && brandFilter === 'all' && !searchTerm.trim() && monthChange !== 0;
+  const showMonthChange = !targetPayment && !targetOrder && yearFilter === ALL_YEARS && monthFilter === ALL_MONTHS && brandFilter === 'all' && !searchTerm.trim() && monthChange !== 0;
 
   const filteredPayments = useMemo(() => {
+    if (targetPayment || targetOrder) return scopedPayments;
     return scopedPayments.filter(p => {
       const matchesType = filterType === 'all' || p.type === filterType;
       return matchesType;
     }).sort((a, b) => new Date(getPaymentCreatedDate(b)).getTime() - new Date(getPaymentCreatedDate(a)).getTime());
-  }, [scopedPayments, filterType]);
+  }, [scopedPayments, filterType, targetPayment, targetOrder]);
 
   const handleExport = () => {
     const headers = ['截止日期', '结算日期', '关联商单', '品牌方', '金额', '状态', '备注'];
@@ -273,18 +276,31 @@ export default function Billing() {
     <div key="content" className="space-y-4 md:space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="text-lg md:text-lg font-bold text-panda-black">账单管理</h1>
+        {(targetPayment || targetOrder) && (
+          <div role="status" className="flex flex-wrap gap-2 text-sm min-w-0 [overflow-wrap:anywhere]">
+            {scopedPayments.length ? (targetOrder ? `商单 ${targetOrder}` : '已定位通知账单') : '未找到关联账单，可能已删除'}
+            <button className="underline" onClick={() => {
+              setSearchParams({});
+              setSearchTerm('');
+              setFilterType('all');
+              setBrandFilter('all');
+              setYearFilter(ALL_YEARS);
+              setMonthFilter(ALL_MONTHS);
+            }}>查看全部账单</button>
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <button onClick={handleExport} className="btn-secondary flex items-center gap-1 text-xs md:text-sm py-1.5 px-2.5 md:px-3">
             <Download size={14} />
             导出
           </button>
-          <button onClick={() => { invalidateFormSession(); setEditingPayment(null); setFormData({ orderNo: '', brand: '', amount: '', type: 'pending', dueDate: '', settledDate: '', method: '' }); setIsModalOpen(true); }} className="btn-sketch flex items-center justify-center gap-1 text-xs md:text-sm py-1.5 px-2.5 md:px-3">
+          <button onClick={() => { invalidateFormSession(); setEditingPayment(null); setFormData({ orderNo: targetOrder || '', brand: '', amount: '', type: 'pending', dueDate: '', settledDate: '', method: '' }); setIsModalOpen(true); }} className="btn-sketch flex items-center justify-center gap-1 text-xs md:text-sm py-1.5 px-2.5 md:px-3">
             <span>+</span> 记账
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 md:gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] [overflow-wrap:anywhere] gap-2 md:gap-4">
         <div className="card-sketch p-3 md:p-4 bg-panda-white">
           <div className="text-gray-500 text-[10px] md:text-xs font-medium mb-0.5 md:mb-1">已结算</div>
           <div className="text-lg md:text-2xl font-bold font-mono text-success">¥ {totalSettled.toLocaleString()}</div>
@@ -309,7 +325,7 @@ export default function Billing() {
       </div>
 
       <div className="card-sketch overflow-hidden bg-panda-white">
-        <div className="p-3 md:p-3 border-b-2 border-panda-black/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className={targetPayment || targetOrder ? 'hidden' : 'p-3 border-b-2 border-panda-black/10 flex flex-col xl:flex-row xl:items-center justify-between gap-3'}>
           <div className="flex items-center gap-2">
             <h2 className="font-bold text-xs md:text-sm">收支明细</h2>
             <span className="text-[10px] md:text-xs text-gray-500" title="年份/月份筛选依据账单的创建日期；收入结算统计（本月 vs 上月）依据结算日期">按创建日期筛选</span>
@@ -379,7 +395,7 @@ export default function Billing() {
           </div>
         </div>
         
-        <p className="px-3 py-2 text-[10px] md:text-xs text-gray-500 border-b border-panda-black/5">
+        <p hidden={!!(targetPayment || targetOrder)} className="px-3 py-2 text-[10px] md:text-xs text-gray-500 border-b border-panda-black/5">
           提示：列表按账单创建日期筛选；"已结算"收款统计按结算日期计算。8 月创建、9 月结算的账单会出现在 8 月列表中，同时计入 9 月收入。
         </p>
 
@@ -546,7 +562,9 @@ export default function Billing() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="payment-amount" className="block text-xs font-medium text-gray-700 mb-1">金额 (¥)</label>
-              <input id="payment-amount" required type="number" min="0" inputMode="decimal" value={formData.amount} onChange={e => setFormData({...formData, amount: e.target.value})} className="w-full form-control" />
+              <input id="payment-amount" required step="0.01" title="金额最多两位小数"
+                onInvalid={e => { if (e.currentTarget.validity.stepMismatch) e.currentTarget.setCustomValidity('金额最多两位小数'); }}
+                onInput={e => e.currentTarget.setCustomValidity('')} type="number" min="0" inputMode="decimal" value={formData.amount} onChange={e => setFormData({...formData, amount: e.target.value})} className="w-full form-control" />
             </div>
             <div>
               <label htmlFor="payment-type" className="block text-xs font-medium text-gray-700 mb-1">状态</label>

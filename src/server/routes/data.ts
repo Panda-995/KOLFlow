@@ -26,6 +26,7 @@ import {
   MAX_IMPORT_ITEMS,
   normalizePaymentType,
   resolveImportedApiKey,
+  clampAmount,
 } from '../services/backupService.js';
 
 const router = Router();
@@ -487,11 +488,11 @@ router.post('/import', (req, res) => {
             String(template.name).trim().slice(0, 50),
             String(template.title).trim().slice(0, 100),
             type,
-            (() => { const n = Number(template.actualAmount); return Number.isFinite(n) && n > 0 ? Math.min(n, 99999999) : 0; })(),
+            clampAmount(template.actualAmount),
             String(template.brandName || '').trim().slice(0, 50) || null,
             JSON.stringify(platforms),
             summary ? summary.productName : String(template.productName || '').trim().slice(0, 100) || null,
-            summary ? summary.productValue : (() => { const n = Number(template.productValue); return Number.isFinite(n) && n > 0 ? Math.min(n, 99999999) : 0; })(),
+            summary ? summary.productValue : clampAmount(template.productValue),
             products ? JSON.stringify(products) : null,
             template.createdAt || new Date().toISOString(),
             template.updatedAt || template.createdAt || new Date().toISOString(),
@@ -501,8 +502,8 @@ router.post('/import', (req, res) => {
 
       if (Array.isArray(todos)) {
         const todoStmt = db.prepare(`
-          INSERT INTO todos (id, userId, content, priority, category, completed, dueDate, orderId, brandId, createdAt)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO todos (id, userId, content, priority, category, completed, dueDate, orderId, brandId, generated, createdAt)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         const brandExistsStmt = db.prepare('SELECT 1 FROM brands WHERE id = ? AND userId = ?');
         // 品牌关联统一解析：本次导入的品牌（可能被重新映射）→ 库里保留的品牌（例如只恢复待办）→ 解除关联。
@@ -527,7 +528,8 @@ router.post('/import', (req, res) => {
           const todoContent = String(todo.content || '待办事项').trim().slice(0, 500) || '待办事项';
           // 旧版备份由恢复逻辑自动重建商单待办，这里跳过备份中的重复记录；
           // 版本化备份必须原样恢复（保留完成状态与原 ID），不能跳过。
-          const isGeneratedOrderTodo = resolvedOrderId && String(todoContent).trim().startsWith('商单任务:');
+          const isGeneratedOrderTodo = resolvedOrderId && (todo.generated === undefined
+            ? todoContent.startsWith('商单任务:') : todo.generated === 1 || todo.generated === true);
           if (preview.legacy && isGeneratedOrderTodo) {
             return;
           }
@@ -541,6 +543,7 @@ router.post('/import', (req, res) => {
             asDateOnlyOrNull(todo.dueDate),
             resolvedOrderId,
             resolvedBrand.brandId,
+            isGeneratedOrderTodo ? 1 : 0,
             todo.createdAt || new Date().toISOString(),
           );
         });
@@ -548,20 +551,21 @@ router.post('/import', (req, res) => {
 
       if (Array.isArray(payments)) {
         const paymentStmt = db.prepare(`
-          INSERT INTO payments (id, userId, orderNo, brand, amount, type, date, dueDate, settledDate, method, createdAt)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO payments (id, userId, orderNo, brand, amount, type, date, dueDate, settledDate, method, generated, createdAt)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         payments.forEach((payment: ImportRow) => {
           const paymentId = allocateImportedId('payments', userId, payment.id);
-          const rawAmount = Number(payment.amount ?? payment.actualAmount ?? 0);
-          const amount = Number.isFinite(rawAmount) && rawAmount > 0 ? Math.min(rawAmount, 99999999) : 0;
+          const amount = clampAmount(payment.amount ?? payment.actualAmount ?? 0);
           // ISO 时间串按业务时区取日期，避免 UTC 截断导致差一天
           const createdDate = typeof payment.createdAt === 'string' && payment.createdAt
             ? formatLocalDate(new Date(payment.createdAt))
             : null;
           const type = normalizePaymentType(payment.type);
-          const legacyDate = payment.date || createdDate;
-          const dueDate = asDateOnlyOrNull(payment.dueDate) || (type === 'pending' ? asDateOnlyOrNull(legacyDate) : null);
+          const legacyDate = payment.date || ((preview.backupVersion ?? 0) < 4 ? createdDate : null);
+          const dueDate = 'dueDate' in payment
+            ? asDateOnlyOrNull(payment.dueDate)
+            : type === 'pending' ? asDateOnlyOrNull(legacyDate) : null;
           const settledDate = asDateOnlyOrNull(payment.settledDate) || (type === 'settled' ? asDateOnlyOrNull(legacyDate) : null);
           const compatibilityDate = type === 'settled' ? settledDate : dueDate;
           paymentStmt.run(
@@ -575,6 +579,7 @@ router.post('/import', (req, res) => {
             dueDate,
             settledDate,
             clampText(payment.method ?? payment.remark, 500),
+            payment.generated === 1 || payment.generated === true ? 1 : 0,
             payment.createdAt || compatibilityDate || new Date().toISOString(),
           );
         });
@@ -595,12 +600,12 @@ router.post('/import', (req, res) => {
             resolveImportedOrderNo(asset.orderNo),
             asset.brandName ? String(asset.brandName).slice(0, 50) : (asset.brand ? String(asset.brand).slice(0, 50) : null),
             String(asset.productName || asset.name || '未知产品').slice(0, 100),
-            (() => { const n = Number(asset.productValue ?? asset.value ?? 0); return Number.isFinite(n) && n > 0 ? Math.min(n, 99999999) : 0; })(),
+            clampAmount(asset.productValue ?? asset.value ?? 0),
             asset.images != null ? getAssetImages(asset as { images?: unknown })[0] || null : normalizeAssetImage(asset.image),
             asset.images != null ? JSON.stringify(validateAssetImages(getAssetImages(asset as { images?: unknown }))) : null,
             clampText(asset.orderProductId, 100),
             normalizeSaleStatus(asset.saleStatus),
-            (() => { const n = Number(asset.soldAmount ?? 0); return Number.isFinite(n) && n > 0 ? Math.min(n, 99999999) : 0; })(),
+            clampAmount(asset.soldAmount ?? 0),
             asDateOnlyOrNull(asset.soldDate),
             asset.createdAt || new Date().toISOString(),
           );
@@ -639,7 +644,7 @@ router.post('/import', (req, res) => {
             resolvedOrderId,
             userId,
             String(promotion.platform || '其他').slice(0, 30),
-            (() => { const n = Number(promotion.amount); return Number.isFinite(n) && n > 0 ? Math.min(n, 99999999) : 0; })(),
+            clampAmount(promotion.amount),
             promotion.createdAt || new Date().toISOString(),
           );
         });

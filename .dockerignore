@@ -4,6 +4,7 @@ dist
 .git
 .gitignore
 .env
+kolflow.env
 .env.local
 .env.*.local
 *.db

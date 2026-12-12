@@ -1,7 +1,8 @@
 import { getOrderProducts, hasOrderProducts } from '../lib/orderProducts';
 import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { useStore, Order } from '../store/useStore';
-import { useSearchParams } from 'react-router-dom';
+import { v4 as uuidv4 } from 'uuid';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useProgressiveList } from '../hooks/useProgressiveList';
 import { usePageLoad } from '../hooks/usePageLoad';
 import { useFormSessionGuard } from '../hooks/useFormSessionGuard';
@@ -26,7 +27,7 @@ const statusMap = ORDER_STATUS_MAP;
 const typeMap = ORDER_TYPE_MAP;
 
 export default function Orders() {
-  const { orders, brands, payments, assets, orderTemplates, addOrder, updateOrder, updateOrderStatus, deleteOrder, addBrand, fetchOrders, fetchBrands, fetchPayments, fetchAssets, fetchOrderTemplates, comments, fetchComments, addComment, deleteComment, refreshOrders, publishLinks, fetchPublishLinks, addPublishLink, batchAddPublishLinks, deletePublishLink, paidPromotions, fetchPaidPromotions, addPaidPromotion, deletePaidPromotion } = useStore();
+  const { orders, brands, payments, assets, orderTemplates, addOrder, updateOrder, updateOrderStatus, deleteOrder, fetchOrders, fetchBrands, fetchPayments, fetchAssets, fetchOrderTemplates, comments, fetchComments, addComment, deleteComment, refreshOrders, publishLinks, fetchPublishLinks, addPublishLink, batchAddPublishLinks, deletePublishLink, paidPromotions, fetchPaidPromotions, addPaidPromotion, deletePaidPromotion } = useStore();
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState('');
@@ -60,12 +61,14 @@ export default function Orders() {
   const getStatusRollbackWarning = (order: Order): string | null => {
     if (order.status !== 'completed') return null;
     const settledCount = rollbackWarnings.settledByOrderNo.get(order.orderNo) || 0;
+    const withImages = rollbackWarnings.imagesByOrderId.get(order.id) || 0;
     const soldCount = rollbackWarnings.soldByOrderId.get(order.id) || 0;
     const keepParts: string[] = [];
     if (settledCount > 0) keepParts.push(`${settledCount} 笔已结算账单`);
+    if (withImages > 0) keepParts.push(`${withImages} 条带图资产`);
     if (soldCount > 0) keepParts.push(`${soldCount} 条已出售资产`);
-    const keepText = keepParts.length > 0 ? `；${keepParts.join('、')}会保留` : '';
-    return `回退状态将移除该商单未结算的自动账单/资产${keepText}`;
+    const keepText = keepParts.length > 0 ? `（本单含${keepParts.join('、')}）` : '';
+    return `回退状态将移除未结算的自动账单和无图片的自留资产。手工账单、带图资产、已出售资产及已结算账单均保留${keepText}`;
   };
 
   const confirmDeleteOrder = async () => {
@@ -97,6 +100,10 @@ export default function Orders() {
       '品牌': order.brandName,
       '合作类型': typeMap[order.type]?.label || order.type,
       '金额': order.actualAmount,
+      '产品名称': order.productName || '',
+      '产品价值': order.productValue ?? 0,
+      '产品明细': hasOrderProducts(order.type) && order.products?.length && order.products.every(product => product.productName)
+        ? JSON.stringify(order.products) : '',
       '平台': order.platforms.join(', '),
       '接单日期': order.acceptDate || '',
       '提交日期': order.submitDate || '',
@@ -132,7 +139,9 @@ export default function Orders() {
     }
   }, [viewingOrder, fetchComments, fetchPublishLinks, fetchPaidPromotions]);
 
+  const requestId = useRef<string>('');
   const handleOpenModal = useCallback((order?: Order) => {
+    if (!order) requestId.current = uuidv4();
     invalidateFormSession();
     setEditingOrder(order ?? null);
     setIsModalOpen(true);
@@ -158,12 +167,13 @@ export default function Orders() {
     const orderId = searchParams.get('id');
     if (!orderId) return;
     const order = orders.find(item => item.id === orderId);
-    if (!order) return;
-    setViewingOrder(order);
+    if (loadState !== 'ready') return;
+    if (order) setViewingOrder(order);
+    else showToast('未找到关联商单，可能已删除', 'warning');
     const next = new URLSearchParams(searchParams);
     next.delete('id');
     setSearchParams(next, { replace: true });
-  }, [orders, searchParams, setSearchParams]);
+  }, [orders, searchParams, setSearchParams, loadState, showToast]);
 
   const availableYears = useMemo(() => getAvailableYears(orders.map(order => order.acceptDate)), [orders]);
   const brandOptions = useMemo(() => {
@@ -182,7 +192,7 @@ export default function Orders() {
         (order.platforms || []).some(platform => platform.toLowerCase().includes(searchLower));
       const matchesBrand = brandFilter === 'all' || order.brandName === brandFilter;
       const matchesStatus = statusFilter === 'all' || order.status === statusFilter;
-      const matchesAcceptDate = matchesYearMonth(order.acceptDate, yearFilter, monthFilter);
+      const matchesAcceptDate = yearFilter === 'undated' ? !order.acceptDate : matchesYearMonth(order.acceptDate, yearFilter, monthFilter);
       return matchesSearch && matchesBrand && matchesStatus && matchesAcceptDate;
     });
   }, [orders, searchTerm, brandFilter, statusFilter, yearFilter, monthFilter]);
@@ -194,32 +204,30 @@ export default function Orders() {
       if (payment.type !== 'settled' || !payment.orderNo) continue;
       settledByOrderNo.set(payment.orderNo, (settledByOrderNo.get(payment.orderNo) || 0) + 1);
     }
+    const imagesByOrderId = new Map<string, number>();
     const soldByOrderId = new Map<string, number>();
     for (const asset of assets) {
-      if (asset.saleStatus !== 'sold') continue;
+      if (asset.saleStatus !== 'sold') {
+        if (asset.hasImage) imagesByOrderId.set(asset.orderId, (imagesByOrderId.get(asset.orderId) || 0) + 1);
+        continue;
+      }
       soldByOrderId.set(asset.orderId, (soldByOrderId.get(asset.orderId) || 0) + 1);
     }
-    return { settledByOrderNo, soldByOrderId };
+    return { settledByOrderNo, soldByOrderId, imagesByOrderId };
   }, [payments, assets]);
 
-  // 表单提交（品牌自动创建与接口调用留在页面层，表单状态在 OrderFormModal 内）
+  const confirmRollback = (order: Order, status: Order['status']) => {
+    const warning = getStatusRollbackWarning(order);
+    return !warning || status === 'completed' || window.confirm(`${warning}。确认回退吗？`);
+  };
   const handleFormSubmit = async (payload: OrderFormPayload) => {
     // 记录发起保存时的表单：返回后若弹窗已被关闭/换成另一张表单，不再改动弹窗状态
     const formSession = captureFormSession();
-    const existingBrand = brands.find(b => b.name === payload.brandName);
-    if (!existingBrand && payload.brandName.trim()) {
-      await addBrand({
-        name: payload.brandName,
-        industry: '未知',
-        contact: '未知',
-        phone: ''
-      });
-    }
-
     if (editingOrder) {
+      if (!confirmRollback(editingOrder, payload.status)) return;
       await updateOrder(editingOrder.id, payload);
     } else {
-      await addOrder(payload);
+      await addOrder(payload, requestId.current);
     }
 
     // 表单已被关闭或换成另一张：不再改动弹窗状态（否则会关掉用户正在填写的表单）
@@ -366,7 +374,7 @@ export default function Orders() {
         if (result.errors?.length > 0) {
           console.warn('导入错误:', result.errors);
         }
-        await refreshOrders();
+        await refreshOrders().catch(() => showToast('商单已导入，列表刷新失败。请刷新页面，无需重新导入。', 'warning'));
         setIsImportModalOpen(false);
       } else {
         showToast(result.error || '导入失败', 'error');
@@ -384,10 +392,10 @@ export default function Orders() {
   // 下载导入模板
   const downloadTemplate = () => {
     const template = [
-      ['标题', '品牌名称', '合作类型', '金额', '平台', '接单日期', '提交日期', '状态'],
-      ['示例商单1', '完美日记', '付费', '5000', '小红书,抖音', '2024-01-15', '2024-01-20', '进行中'],
-      ['示例商单2', '花西子', '置换', '0', '小红书', '2024-01-16', '2024-01-25', '进行中'],
-      ['示例商单3', '珀莱雅', '直发', '3000', '抖音', '2024-01-18', '2024-01-22', '已完成']
+      ['标题', '品牌名称', '合作类型', '金额', '平台', '接单日期', '提交日期', '状态', '产品名称', '产品价值', '产品明细'],
+      ['示例商单1', '完美日记', '付费', '5000', '小红书,抖音', '2024-01-15', '2024-01-20', '进行中', '', '', ''],
+      ['示例商单2', '花西子', '置换', '0', '小红书', '2024-01-16', '2024-01-25', '进行中', '口红', '99.99', ''],
+      ['示例商单3', '珀莱雅', '直发', '3000', '抖音', '2024-01-18', '2024-01-22', '已完成', '', '', '']
     ];
 
     const csvContent = template.map(row => row.map(csvCell).join(',')).join('\n');
@@ -402,6 +410,8 @@ export default function Orders() {
 
   // 详情始终展示 store 中的最新商单数据（编辑后不再显示旧快照）
   const currentViewingOrder = viewingOrder ? (orders.find(o => o.id === viewingOrder.id) ?? viewingOrder) : null;
+  const orderBills = currentViewingOrder ? payments.filter(p => p.orderNo === currentViewingOrder.orderNo) : [];
+  const billDifference = currentViewingOrder ? Math.round((currentViewingOrder.actualAmount - sumMoney(orderBills, p => p.amount)) * 100) / 100 : 0;
   const viewingOrderLinks = currentViewingOrder ? publishLinks.filter(link => link.orderId === currentViewingOrder.id) : [];
   const viewingOrderPromotions = currentViewingOrder ? paidPromotions.filter(record => record.orderId === currentViewingOrder.id) : [];
   const viewingOrderPromotionTotal = sumMoney(viewingOrderPromotions, record => record.amount);
@@ -442,7 +452,7 @@ export default function Orders() {
         <OrderTemplatesPanel />
       </Suspense>
 
-      <div className="card-sketch p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-panda-white">
+      <div className="card-sketch p-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-panda-white">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
           <div className="relative flex-1 max-w-xs">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600" />
@@ -454,28 +464,32 @@ export default function Orders() {
               className="w-full form-control form-control-sm pl-8"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 min-w-0">
             <Select
               value={brandFilter}
               onChange={setBrandFilter}
               size="sm"
-              className="w-32 flex-shrink-0"
+              className="col-span-2 min-w-0 sm:w-32"
               aria-label="按品牌筛选"
               options={[{ value: 'all', label: '全部品牌' }, ...brandOptions.map(brand => ({ value: brand, label: brand }))]}
             />
             <Select
               value={yearFilter}
-              onChange={setYearFilter}
+              onChange={value => {
+                setYearFilter(value);
+                if (value === 'undated') setMonthFilter(ALL_MONTHS);
+              }}
               size="sm"
-              className="w-28 flex-shrink-0"
+              className="min-w-0 sm:w-28"
               aria-label="按接单年份筛选"
-              options={[{ value: ALL_YEARS, label: '全部年份' }, ...availableYears.map(year => ({ value: year, label: `${year}年` }))]}
+              options={[{ value: ALL_YEARS, label: '全部年份' }, { value: 'undated', label: '未填日期' }, ...availableYears.map(year => ({ value: year, label: `${year}年` }))]}
             />
             <Select
+              disabled={yearFilter === 'undated'}
               value={monthFilter}
               onChange={setMonthFilter}
               size="sm"
-              className="w-24 flex-shrink-0"
+              className="min-w-0 sm:w-24"
               aria-label="按接单月份筛选"
               options={[{ value: ALL_MONTHS, label: '全年' }, ...monthOptions.map(option => ({ value: option.value, label: option.label }))]}
             />
@@ -504,13 +518,15 @@ export default function Orders() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-4">
         {ordersView.visibleItems.map(order => (
           <OrderCard
             key={order.id}
             order={order}
             onDelete={() => handleDeleteOrder(order)}
-            onStatusChange={(status) => updateOrderStatus(order.id, status)}
+            onStatusChange={(status) => {
+              if (confirmRollback(order, status)) void updateOrderStatus(order.id, status).catch(() => {});
+            }}
             onEdit={() => handleOpenModal(order)}
             onView={() => setViewingOrder(order)}
             statusChangeWarning={getStatusRollbackWarning(order)}
@@ -550,6 +566,14 @@ export default function Orders() {
       <Modal isOpen={!!viewingOrder} onClose={() => { setViewingOrder(null); setNewComment(''); setNewLinkInput(''); setPromotionPlatform(''); setPromotionAmount(''); }} title="商单详情" width="max-w-lg">
         {currentViewingOrder && (
           <div className="space-y-4">
+            {(orderBills.length > 0 || (currentViewingOrder.status === 'completed' && billDifference !== 0)) && (
+              <div className="flex flex-wrap gap-2 text-sm">
+                <span>已收 ¥{sumMoney(orderBills.filter(p => p.type === 'settled'), p => p.amount)}</span>
+                <span>待收 ¥{sumMoney(orderBills.filter(p => p.type === 'pending'), p => p.amount)}</span>
+                {billDifference !== 0 && <strong className="text-warning">{billDifference > 0 ? '未登记' : '超出商单'} ¥{Math.abs(billDifference)}</strong>}
+                <Link className="underline" to={`/billing?orderNo=${encodeURIComponent(currentViewingOrder.orderNo)}`}>核对账单</Link>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <span className="text-gray-500 text-xs block">商单号</span>
@@ -842,6 +866,7 @@ export default function Orders() {
             </ul>
           </div>
 
+          <p className="text-xs text-gray-600">CSV 仅迁移商单。多件产品以产品明细为准，完整迁移请使用 JSON 备份。</p>
           <div className="flex items-center gap-3">
             <button
               onClick={downloadTemplate}
@@ -888,7 +913,7 @@ export default function Orders() {
         onClose={() => setDeleteConfirm({ isOpen: false, order: null })}
         onConfirm={confirmDeleteOrder}
         title="确认删除商单"
-        message={`确定要删除商单「${deleteConfirm.order?.title}」吗？此操作不可恢复。`}
+        message={`确定要删除商单「${deleteConfirm.order?.title}」吗？手工账单、已结算账单、带图及已出售资产会保留，其余自动记录将移除。此操作不可恢复。`}
         confirmText="确认删除"
       />
     </div>

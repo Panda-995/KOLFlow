@@ -83,7 +83,11 @@ export default function Dashboard() {
     : ((monthlyIncome - lastMonthIncome) / lastMonthIncome) * 100;
   const targetProgress = Math.min(Math.round((monthlyIncome / monthlyTarget) * 100), 100) || 0;
   const handleToggleTodo = async (id: string) => {
-    await toggleTodo(id);
+    try {
+      await toggleTodo(id);
+    } catch {
+      return; // The store has already shown the retry message.
+    }
     await loadOverview();
   };
 
@@ -121,7 +125,7 @@ export default function Dashboard() {
       </div>
 
       {/* 快捷操作 */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-4">
         {quickActions.map((action) => (
           <button
             key={action.name}
@@ -138,7 +142,7 @@ export default function Dashboard() {
       </div>
 
       {/* 核心指标卡片 */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 md:gap-6">
         <div
           className="card-pixel p-4 md:p-6 flex flex-col gap-3 md:gap-4 bg-gradient-to-br from-panda-black to-gray-800 text-white relative overflow-hidden cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-2"
           role="button"
@@ -173,7 +177,7 @@ export default function Dashboard() {
                 </div>
               )}
             </div>
-            <div className="text-2xl md:text-4xl font-bold font-mono tracking-tight text-white mb-2 md:mb-4">
+            <div className="text-2xl 2xl:text-3xl [overflow-wrap:anywhere] font-bold font-mono tracking-tight text-white mb-2 md:mb-4">
               ¥ {monthlyIncome.toLocaleString()}
             </div>
             <div className="w-full bg-panda-white/20 h-1.5 md:h-2 rounded-full overflow-hidden">
@@ -199,7 +203,7 @@ export default function Dashboard() {
                 <span>进行中商单</span>
               </div>
             </div>
-            <div className="text-2xl md:text-4xl font-bold font-mono tracking-tight text-panda-black mb-2 md:mb-4">
+            <div className="text-2xl 2xl:text-3xl [overflow-wrap:anywhere] font-bold font-mono tracking-tight text-panda-black mb-2 md:mb-4">
               {pendingOrders}
             </div>
             <div className="flex items-center gap-2 text-xs md:text-sm text-gray-500">
@@ -232,7 +236,7 @@ export default function Dashboard() {
                 </div>
               )}
             </div>
-            <div className="text-2xl md:text-4xl font-bold font-mono tracking-tight text-panda-black mb-2 md:mb-4">
+            <div className="text-2xl 2xl:text-3xl [overflow-wrap:anywhere] font-bold font-mono tracking-tight text-panda-black mb-2 md:mb-4">
               {completionRate}%
             </div>
             <div className="flex items-center gap-2 text-xs md:text-sm text-gray-500">

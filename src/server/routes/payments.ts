@@ -56,8 +56,8 @@ router.put('/:id/settle', (req, res) => {
     }
 
     const requestedDate = req.body?.settledDate;
-    // 取消结算时若旧数据没有 dueDate，回退到原 date 列，避免结算历史日期被清空
-    const dueDate = payment.dueDate || payment.date || null;
+    // A settled compatibility date records collection, never the expected date.
+    const dueDate = payment.dueDate || (payment.type === 'pending' ? payment.date : null);
     const settledDate = newType === 'settled'
       ? (isValidDateOnly(requestedDate) ? requestedDate : formatLocalDate())
       : null;

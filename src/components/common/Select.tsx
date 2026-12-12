@@ -215,7 +215,6 @@ export default function Select({
         aria-expanded={open}
         aria-controls={listboxId}
         aria-label={ariaLabel}
-        aria-valuetext={selectedLabel}
         aria-owns={open ? listboxId : undefined}
         title={ariaLabel}
         aria-activedescendant={open && highlighted >= 0 && highlighted < options.length ? `${listboxId}-opt-${highlighted}` : undefined}
