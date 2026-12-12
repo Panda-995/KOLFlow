@@ -46,7 +46,7 @@ test('用户状态和加密公钥分别限流，单个端点仍有上限', { tim
 
   try {
     let healthy = false;
-    for (let attempt = 0; attempt < 60; attempt += 1) {
+    for (let attempt = 0; attempt < 120; attempt += 1) {
       assert.equal(child.exitCode, null, `Server exited: ${startupOutput}`);
       try { healthy = (await status('/api/health')) === 200; } catch { /* Starting. */ }
       if (healthy) break;

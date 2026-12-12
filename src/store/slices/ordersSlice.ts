@@ -1,4 +1,5 @@
-import type { AppSliceCreator } from '../types';
+import { resetEngagementRequestSeqs } from './engagementSlice';
+import type { AppState, AppSliceCreator } from '../types';
 import type { Order, OrderStatus, OrderTemplate } from '../../types';
 import { authFetch } from '../../lib/api';
 import { formatLocalDate } from '../../lib/dateFilter';
@@ -7,12 +8,23 @@ import { getSessionEpoch, isSessionCurrent } from '../cache';
 
 const createAuthFetch = () => authFetch;
 
+// Writes have committed by this point. A failed read must never prompt a second POST.
+const refreshRelated = async (state: AppState, epoch: number) => {
+  invalidateCache('brands');
+  const reads = await Promise.allSettled([
+    state.fetchTodos(), state.fetchPayments(), state.fetchAssets(), state.fetchBrands(),
+  ]);
+  if (isSessionCurrent(epoch) && reads.some(read => read.status === 'rejected')) {
+    state.showToast('商单已保存，关联数据加载失败。请刷新页面，无需重复提交。', 'warning');
+  }
+};
+
 export interface OrdersSlice {
   orders: Order[];
   orderTemplates: OrderTemplate[];
   fetchOrders: () => Promise<void>;
   refreshOrders: () => Promise<void>;
-  addOrder: (order: Partial<Order>) => Promise<void>;
+  addOrder: (order: Partial<Order>, requestId?: string) => Promise<void>;
   updateOrder: (id: string, order: Partial<Order>) => Promise<void>;
   updateOrderStatus: (id: string, status: OrderStatus) => Promise<void>;
   deleteOrder: (id: string) => Promise<void>;
@@ -65,13 +77,13 @@ export const createOrdersSlice: AppSliceCreator<OrdersSlice> = (set, get) => ({
       get().fetchAssets(),
     ]);
   },
-  addOrder: async (order) => {
+  addOrder: async (order, requestId) => {
     const epoch = getSessionEpoch();
     try {
       const res = await createAuthFetch()('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...order, operationDate: formatLocalDate() })
+        body: JSON.stringify({ ...order, requestId, ensureBrand: true, operationDate: formatLocalDate() })
       });
       if (!res.ok) {
         const data = await res.json();
@@ -81,18 +93,13 @@ export const createOrdersSlice: AppSliceCreator<OrdersSlice> = (set, get) => ({
       invalidateCache('orders');
       const previousOrders = get().orders;
       if (!isSessionCurrent(epoch)) return;
-      set({ orders: [newOrder, ...previousOrders] });
+      set({ orders: [newOrder, ...previousOrders.filter(item => item.id !== newOrder.id)] });
       get().showToast('商单创建成功', 'success');
       invalidateCache('todos');
       invalidateCache('payments');
-      await Promise.all([
-        get().fetchTodos(),
-        get().fetchPayments(),
-        get().fetchAssets(),
-      ]);
+      void refreshRelated(get(), epoch);
     } catch (error) {
       console.error('addOrder失败:', error instanceof Error ? error.message : error);
-      get().showToast('创建商单失败，请稍后重试', 'error');
       throw error;
     }
   },
@@ -102,7 +109,7 @@ export const createOrdersSlice: AppSliceCreator<OrdersSlice> = (set, get) => ({
       const res = await createAuthFetch()(`/api/orders/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...order, operationDate: formatLocalDate() })
+        body: JSON.stringify({ ...order, ensureBrand: true, operationDate: formatLocalDate() })
       });
       if (!res.ok) {
         const data = await res.json();
@@ -116,15 +123,10 @@ export const createOrdersSlice: AppSliceCreator<OrdersSlice> = (set, get) => ({
       // 先落地本地状态：即使下游刷新失败，服务端已更新的事实也反映在界面上
       if (!isSessionCurrent(epoch)) return;
       set((state) => ({ orders: state.orders.map(o => o.id === id ? updatedOrder : o) }));
-      await Promise.all([
-        get().fetchTodos(),
-        get().fetchPayments(),
-        get().fetchAssets(),
-      ]);
+      await refreshRelated(get(), epoch);
       get().showToast('商单更新成功', 'success');
     } catch (error) {
       console.error('updateOrder失败:', error instanceof Error ? error.message : error);
-      get().showToast('更新商单失败，请稍后重试', 'error');
       throw error;
     }
   },
@@ -148,11 +150,7 @@ export const createOrdersSlice: AppSliceCreator<OrdersSlice> = (set, get) => ({
       // 先落地本地状态：即使下游刷新失败，服务端已更新的事实也反映在界面上
       if (!isSessionCurrent(epoch)) return;
       set((state) => ({ orders: state.orders.map(o => o.id === id ? updatedOrder : o) }));
-      await Promise.all([
-        get().fetchTodos(),
-        get().fetchPayments(),
-        get().fetchAssets(),
-      ]);
+      await refreshRelated(get(), epoch);
       get().showToast('商单状态更新成功', 'success');
     } catch (error) {
       console.error('updateOrderStatus失败:', error instanceof Error ? error.message : error);
@@ -172,12 +170,14 @@ export const createOrdersSlice: AppSliceCreator<OrdersSlice> = (set, get) => ({
       invalidateCache('orders');
       invalidateCache('todos');
       invalidateCache('payments');
-      set((state) => ({ orders: state.orders.filter(o => o.id !== id) }));
-      await Promise.all([
-        get().fetchTodos(),
-        get().fetchPayments(),
-        get().fetchAssets(),
-      ]);
+      resetEngagementRequestSeqs();
+      set((state) => ({
+        orders: state.orders.filter(o => o.id !== id),
+        paidPromotions: state.paidPromotions.filter(record => record.orderId !== id),
+        comments: state.comments.filter(record => record.orderId !== id),
+        publishLinks: state.publishLinks.filter(record => record.orderId !== id),
+      }));
+      await refreshRelated(get(), epoch);
       get().showToast('商单删除成功', 'success');
     } catch (error) {
       console.error('deleteOrder失败:', error instanceof Error ? error.message : error);
@@ -295,7 +295,7 @@ export const createOrdersSlice: AppSliceCreator<OrdersSlice> = (set, get) => ({
       invalidateCache('orders');
       invalidateCache('todos');
       set((state) => ({ orders: [newOrder, ...state.orders] }));
-      await get().fetchTodos();
+      await refreshRelated(get(), epoch);
       return newOrder;
     } catch (error) {
       console.error('createOrderFromTemplate失败:', error instanceof Error ? error.message : error);

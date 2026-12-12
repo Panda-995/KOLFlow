@@ -83,7 +83,7 @@ export const listUpcomingTodos = (userId: string, limit = 6) => {
     SELECT t.*, o.status AS orderStatus, o.orderNo AS orderNo
     FROM todos t
     LEFT JOIN orders o ON t.orderId = o.id AND o.userId = t.userId
-    WHERE t.userId = ? AND t.completed = 0
+    WHERE t.userId = ? AND t.completed = 0 AND (t.generated = 0 OR o.status IS NOT 'cancelled')
     ORDER BY CASE WHEN t.dueDate IS NULL OR t.dueDate = '' THEN 1 ELSE 0 END,
       t.dueDate ASC,
       CASE t.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
@@ -131,8 +131,9 @@ export const updateTodo = (userId: string, id: string, input: TodoInput) => {
 
   db.prepare(`
     UPDATE todos
-    SET content = ?, priority = ?, category = ?, completed = ?, dueDate = ?, orderId = ?, brandId = ?
+    SET generated = CASE WHEN orderId IS ? THEN generated ELSE 0 END,
+        content = ?, priority = ?, category = ?, completed = ?, dueDate = ?, orderId = ?, brandId = ?
     WHERE id = ? AND userId = ?
-  `).run(content, priority, category, completed, dueDate, orderId, brandId, id, userId);
+  `).run(orderId, content, priority, category, completed, dueDate, orderId, brandId, id, userId);
   return parseTodo(db.prepare('SELECT * FROM todos WHERE id = ? AND userId = ?').get(id, userId) as TodoRow | undefined);
 };

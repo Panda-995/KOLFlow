@@ -345,6 +345,15 @@ if (!paidPromotionsExists) {
   `);
 }
 
+// Only claim legacy payments whose activity history proves their origin.
+if (!paymentColumnNames.has('generated')) {
+  db.transaction(() => {
+    db.exec(`ALTER TABLE payments ADD COLUMN generated INTEGER NOT NULL DEFAULT 0;
+      UPDATE payments SET generated = 1
+      WHERE (userId, id) IN (SELECT userId, entityId FROM activity_logs WHERE entityType = 'payment' AND action = 'auto_create');`);
+  })();
+}
+
 // Ensure todos has orderId and brandId
 const todoColumns = db.prepare("PRAGMA table_info(todos)").all() as TableInfoRow[];
 const todoColumnNames = todoColumns.map(c => c.name);
@@ -353,6 +362,12 @@ if (!todoColumnNames.includes('orderId')) {
 }
 if (!todoColumnNames.includes('brandId')) {
   db.exec('ALTER TABLE todos ADD COLUMN brandId TEXT;');
+}
+if (!todoColumnNames.includes('generated')) {
+  db.transaction(() => {
+    db.exec(`ALTER TABLE todos ADD COLUMN generated INTEGER NOT NULL DEFAULT 0;
+      UPDATE todos SET generated = 1 WHERE orderId IS NOT NULL AND content LIKE '商单任务:%';`);
+  })();
 }
 if (!todoColumnNames.includes('category')) {
   db.exec('ALTER TABLE todos ADD COLUMN category TEXT;');

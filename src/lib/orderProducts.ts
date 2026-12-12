@@ -35,7 +35,7 @@ export const validateOrderProducts = (value: unknown): OrderProduct[] => {
       throw new Error('产品名称不能为空且不能超过100个字符');
     }
     const productValue = Number(product.productValue ?? 0);
-    if (!Number.isFinite(productValue) || productValue < 0 || productValue > 99999999) throw new Error('产品金额数值无效');
+    if (!Number.isFinite(productValue) || productValue < 0 || productValue > 99999999 || Math.round(productValue * 100) / 100 !== productValue) throw new Error('产品金额数值无效，最多两位小数');
     return { id, productName: product.productName.trim(), productValue };
   });
 };

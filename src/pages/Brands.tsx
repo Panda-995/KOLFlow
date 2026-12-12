@@ -340,7 +340,7 @@ export default function Brands() {
 
         {/* Brands Grid */}
         <div className="lg:col-span-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-4">
             {brandsView.visibleItems.map(brand => {
               const stats = brandStats[brand.name] || { totalOrders: 0, totalIncome: 0, avgOrderValue: 0, lastOrderDate: null };
 

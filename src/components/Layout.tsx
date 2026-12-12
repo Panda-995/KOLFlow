@@ -13,6 +13,12 @@ export default function Layout() {
   const { fetchSettings } = useStore();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 768px)');
+    const closeOnDesktop = () => { if (desktop.matches) setSidebarOpen(false); };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [initialLoadError, setInitialLoadError] = useState(false);
 
@@ -64,7 +70,7 @@ export default function Layout() {
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
       />
 
-      <div className={clsx(
+      <div inert={sidebarOpen} className={clsx(
         "flex-1 min-w-0 flex flex-col min-h-screen transition-[margin] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]",
         "ml-0",
         sidebarCollapsed ? "md:ml-[72px]" : "md:ml-[240px]"

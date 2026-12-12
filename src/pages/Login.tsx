@@ -203,7 +203,6 @@ export default function Login() {
             type="button"
             role="tab"
             aria-selected={mode === 'login'}
-            aria-pressed={mode === 'login'}
             onClick={() => switchMode('login')}
             className="segment flex-1 py-2.5 text-sm"
           >
@@ -213,7 +212,6 @@ export default function Login() {
             type="button"
             role="tab"
             aria-selected={mode === 'register'}
-            aria-pressed={mode === 'register'}
             onClick={() => switchMode('register')}
             className="segment flex-1 py-2.5 text-sm"
           >
@@ -268,7 +266,7 @@ export default function Login() {
                 {isTestingServer ? '正在测试连接...' : '测试服务端连接'}
               </button>
               <p className="text-xs text-gray-500 mt-1">
-                为保护邮箱、密码和邀请码等个人信息，APP 仅支持使用有效 HTTPS 证书的服务地址。
+                请填写完整的服务地址。为保护账号信息，建议使用带有效证书的 HTTPS 地址。
               </p>
             </div>
           )}

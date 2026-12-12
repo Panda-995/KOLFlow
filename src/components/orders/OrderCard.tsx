@@ -54,18 +54,7 @@ export default memo(function OrderCard({ order, onDelete, onStatusChange, onEdit
   }[order.status] || 'from-gray-50 to-slate-50 border-gray-200';
 
   return (
-    <div 
-      role="button"
-      tabIndex={0}
-      aria-label={`查看商单 ${order.title}`}
-      onKeyDown={e => {
-        // 仅当焦点在卡片自身时响应；内层按钮（状态/编辑/删除）保持自己的键盘行为
-        if (e.target !== e.currentTarget) return;
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onView();
-        }
-      }}
+    <article
       className={clsx(
         "relative rounded-2xl border-2 bg-gradient-to-br p-4 transition-all duration-300 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
         statusBgColor,
@@ -73,20 +62,21 @@ export default memo(function OrderCard({ order, onDelete, onStatusChange, onEdit
         // 状态菜单展开时抬高层级，避免被相邻卡片盖住
         showStatusMenu && "z-20"
       )}
-      onClick={onView}
     >
-      <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-panda-white/40 to-transparent rounded-bl-full rounded-tr-2xl" />
+      <button type="button" aria-label={`查看商单 ${order.title}`} onClick={onView}
+        className="absolute inset-0 rounded-2xl cursor-pointer focus-visible:ring-2 focus-visible:ring-accent" />
+      <div className="pointer-events-none absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-panda-white/40 to-transparent rounded-bl-full rounded-tr-2xl" />
       
-      <div className="relative">
-        <div className="flex items-start justify-between mb-3">
-          <div className="flex-1 min-w-0">
+      <div className="relative pointer-events-none">
+        <div className="flex flex-wrap gap-2 items-start justify-between mb-3">
+          <div className="flex-1 min-w-[140px]">
             <div className="flex items-center gap-2 mb-1.5">
               <span className="text-[10px] font-mono text-gray-600 bg-panda-white/60 px-2 py-0.5 rounded-full">{order.orderNo}</span>
               <span className="text-sm">{typeInfo.icon}</span>
             </div>
             <h3 className="font-bold text-base text-panda-black truncate leading-tight">{order.title}</h3>
           </div>
-          <div className="flex items-center gap-1 ml-2" onClick={e => e.stopPropagation()}>
+          <div className="pointer-events-auto flex items-center gap-1 ml-auto">
             <div className="relative" ref={statusMenuRef}>
               <button
                 ref={statusMenuTriggerRef}
@@ -101,7 +91,7 @@ export default memo(function OrderCard({ order, onDelete, onStatusChange, onEdit
                 <ChevronDown size={10} />
               </button>
               {showStatusMenu && (
-                <div role="menu" aria-label="商单状态" className="absolute right-0 top-full mt-1 dropdown-panel z-10 min-w-[100px] overflow-hidden">
+                <div role="menu" aria-label="商单状态" className="absolute right-0 top-full mt-1 dropdown-panel z-10 min-w-[154px] max-w-[min(240px,70vw)] overflow-hidden">
                   {Object.entries(statusMap).map(([key, value]) => (
                     <button
                       key={key}
@@ -160,9 +150,9 @@ export default memo(function OrderCard({ order, onDelete, onStatusChange, onEdit
                 {order.type === 'product_exchange' ? (
                   <span className="font-medium text-gray-700 block truncate">{getOrderProducts(order).map(product => product.productName).join('、') || '-'}</span>
                 ) : order.type === 'ecard' ? (
-                  <span className="font-semibold text-emerald-600 block">¥{(order.productValue || 0).toLocaleString()}</span>
+                  <span className="font-semibold text-success block [overflow-wrap:anywhere]">¥{(order.productValue || 0).toLocaleString()}</span>
                 ) : (
-                  <span className="font-semibold text-emerald-600 block">{order.actualAmount > 0 ? `¥${order.actualAmount.toLocaleString()}` : '-'}</span>
+                  <span className="font-semibold text-success block [overflow-wrap:anywhere]">{order.actualAmount > 0 ? `¥${order.actualAmount.toLocaleString()}` : '-'}</span>
                 )}
               </div>
             </div>
@@ -173,7 +163,7 @@ export default memo(function OrderCard({ order, onDelete, onStatusChange, onEdit
                 </div>
                 <div className="min-w-0">
                   <span className="text-gray-600 text-[10px] block leading-none">产品价值（{getOrderProducts(order).length}件）</span>
-                  <span className="font-semibold text-emerald-600 block">¥{(order.productValue || 0).toLocaleString()}</span>
+                  <span className="font-semibold text-success block [overflow-wrap:anywhere]">¥{(order.productValue || 0).toLocaleString()}</span>
                 </div>
               </div>
             )}
@@ -211,6 +201,6 @@ export default memo(function OrderCard({ order, onDelete, onStatusChange, onEdit
           </div>
         )}
       </div>
-    </div>
+    </article>
   );
 });

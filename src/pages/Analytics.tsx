@@ -299,7 +299,7 @@ export default function Analytics() {
       )}
 
       {/* 统计概览卡片 */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] [overflow-wrap:anywhere] gap-4">
         <div className="card-pixel p-5 bg-panda-white">
           <div className="flex items-center justify-between mb-2">
             <span className="text-gray-500 text-sm">总收入</span>

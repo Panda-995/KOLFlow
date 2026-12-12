@@ -1,5 +1,5 @@
 import type { AppSliceCreator } from '../types';
-import { apiFetch, authFetch, getConnectionHelpMessage } from '../../lib/api';
+import { bindSessionToken, sessionChanged, apiFetch, authFetch, getConnectionHelpMessage } from '../../lib/api';
 import { createEncryptedSensitiveBody } from '../../lib/authEncryption';
 import { emitToast } from '../../components/Toast';
 import { bumpSessionEpoch } from '../cache';
@@ -69,6 +69,7 @@ export const createAuthSlice: AppSliceCreator<AuthSlice> = (set, get) => ({
         localStorage.setItem('isAuthenticated', 'true');
         localStorage.setItem('userId', data.userId);
         localStorage.setItem('token', data.token);
+        bindSessionToken(data.token);
         bumpSessionEpoch();
         set({ isAuthenticated: true });
         return { success: true };
@@ -96,6 +97,7 @@ export const createAuthSlice: AppSliceCreator<AuthSlice> = (set, get) => ({
         localStorage.setItem('isAuthenticated', 'true');
         localStorage.setItem('userId', data.userId);
         localStorage.setItem('token', data.token);
+        bindSessionToken(data.token);
         // 新会话：递增代数，丢弃上一个账号在途的响应
         bumpSessionEpoch();
         set({ isAuthenticated: true });
@@ -108,6 +110,8 @@ export const createAuthSlice: AppSliceCreator<AuthSlice> = (set, get) => ({
   },
 
   logout: () => {
+    if (sessionChanged()) return;
+    bindSessionToken(null);
     localStorage.removeItem('isAuthenticated');
     localStorage.removeItem('userId');
     localStorage.removeItem('token');

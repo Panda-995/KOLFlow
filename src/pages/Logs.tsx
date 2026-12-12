@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { usePageLoad } from '../hooks/usePageLoad';
+import { useState } from 'react';
 import { useStore } from '../store/useStore';
 import { Clock, User, Package, Edit2, Trash2, MessageSquare, AlertCircle, Trash } from 'lucide-react';
 import { parseDatabaseDate } from '../lib/dateFilter';
@@ -32,11 +33,7 @@ export default function Logs() {
   const [showClearModal, setShowClearModal] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
-  useEffect(() => {
-    fetchActivityLogs().catch(() => {
-      // store 已提示错误，避免未捕获 rejection
-    });
-  }, [fetchActivityLogs]);
+  const { state, retry } = usePageLoad(fetchActivityLogs);
 
   const handleLoadMore = async () => {
     setIsLoadingMore(true);
@@ -64,6 +61,14 @@ export default function Logs() {
       minute: '2-digit'
     });
   };
+
+  if (state === 'loading') return <p role="status" className="card-pixel p-6">正在加载操作日志…</p>;
+  if (state === 'error') return (
+    <div role="alert" className="card-pixel p-6">
+      操作日志加载失败，请检查连接后重试。
+      <button type="button" className="ml-2 underline" onClick={() => void retry()}>重试</button>
+    </div>
+  );
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">

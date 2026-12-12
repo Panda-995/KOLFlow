@@ -24,6 +24,7 @@ npm-debug.log*
 
 # 环境变量（保留示例）
 .env
+kolflow.env
 .env.local
 .env.production
 !.env.example

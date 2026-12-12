@@ -26,11 +26,12 @@
 
   --color-accent: #ff6b6b;
   --color-accent-hover: #ff8787;
+  --accent-ink: color-mix(in srgb, var(--color-accent) 45%, black);
 
-  --color-success: #15803d;
-  --color-warning: #a16207;
-  --color-danger: #dc2626;
-  --color-info: #2563eb;
+  --color-success: #126c34;
+  --color-warning: #874f06;
+  --color-danger: #bf1e26;
+  --color-info: #1c52c6;
 
   --color-paid: #22c55e;
   --color-exchange: #a855f7;
@@ -61,21 +62,25 @@
   --color-panda-black: #0d47a1;
   --color-accent: #00bcd4;
   --color-accent-hover: #26c6da;
+  --accent-ink: color-mix(in srgb, var(--color-accent) 45%, black);
 }
 [data-theme='forest'] {
-  --color-panda-black: #2e7d32;
+  --color-panda-black: #226128;
   --color-accent: #81c784;
   --color-accent-hover: #a5d6a7;
+  --accent-ink: color-mix(in srgb, var(--color-accent) 45%, black);
 }
 [data-theme='sunset'] {
-  --color-panda-black: #e65100;
+  --color-panda-black: #a43b00;
   --color-accent: #ffb74d;
   --color-accent-hover: #ffcc80;
+  --accent-ink: color-mix(in srgb, var(--color-accent) 45%, black);
 }
 [data-theme='lavender'] {
   --color-panda-black: #7b1fa2;
   --color-accent: #ce93d8;
   --color-accent-hover: #e1bee7;
+  --accent-ink: color-mix(in srgb, var(--color-accent) 45%, black);
 }
 
 /* 尊重系统"减少动态效果"设置（PRODUCT.md 无障碍承诺） */
@@ -859,3 +864,6 @@
     background-clip: padding-box;
   }
 }
+
+/* Decorative accents stay bright. Text uses the darker theme shade. */
+.text-accent { color: var(--accent-ink); }

@@ -222,8 +222,7 @@ export const createEngagementSlice: AppSliceCreator<EngagementSlice> = (set, get
       set((state) => ({
         paidPromotions: orderId
           ? [...state.paidPromotions.filter(record => record.orderId !== orderId), ...data]
-          // 全局刷新与详情合并共用集合：保留本地已知但服务端快照尚未包含的新增记录
-          : [...data, ...state.paidPromotions.filter(record => !data.some((d: { id: string }) => d.id === record.id))]
+          : data
       }));
     } catch (error) {
       if (requestId !== paidPromotionsRequestSeq) return;
@@ -246,6 +245,7 @@ export const createEngagementSlice: AppSliceCreator<EngagementSlice> = (set, get
       }
       const newRecord = await res.json();
       if (!isSessionCurrent(epoch) || (currentDetailOrderId !== null && currentDetailOrderId !== orderId)) return;
+      paidPromotionsRequestSeq++;
       set((state) => ({ paidPromotions: [newRecord, ...state.paidPromotions] }));
       get().showToast('付费推广记录已添加', 'success');
     } catch (error) {
@@ -262,6 +262,7 @@ export const createEngagementSlice: AppSliceCreator<EngagementSlice> = (set, get
         throw new Error('删除付费推广记录失败');
       }
       if (!isSessionCurrent(epoch)) return;
+      paidPromotionsRequestSeq++;
       set((state) => ({ paidPromotions: state.paidPromotions.filter(record => record.id !== id) }));
       get().showToast('付费推广记录已删除', 'success');
     } catch (error) {

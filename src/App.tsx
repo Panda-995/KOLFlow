@@ -5,7 +5,8 @@ import Login from './pages/Login';
 import { useStore } from './store/useStore';
 import { ToastProvider } from './components/Toast';
 import { useEffect, useState } from 'react';
-import { apiFetch, authFetch, getServerBaseUrl, isNativeAppRuntime } from './lib/api';
+import { bumpSessionEpoch } from './store/cache';
+import { sessionChanged, apiFetch, authFetch, getServerBaseUrl, isNativeAppRuntime } from './lib/api';
 
 // 路由级代码分割：登录页保持静态导入，业务页面按需加载，
 // 避免首屏下载图表库等大依赖（recharts 仅在统计/仪表盘打开时加载）。
@@ -50,6 +51,23 @@ const readErrorMessage = async (response: Response): Promise<string> => {
 
 export default function App() {
   const { isAuthenticated, logout, setAuthenticated } = useStore();
+  const [sessionExpired, setSessionExpired] = useState(false);
+  useEffect(() => {
+    const checkSession = () => {
+      if (!sessionChanged()) return;
+      bumpSessionEpoch();
+      setSessionExpired(true);
+    };
+    window.addEventListener('storage', checkSession);
+    window.addEventListener('pageshow', checkSession);
+    window.addEventListener('focus', checkSession);
+    checkSession();
+    return () => {
+      window.removeEventListener('storage', checkSession);
+      window.removeEventListener('pageshow', checkSession);
+      window.removeEventListener('focus', checkSession);
+    };
+  }, []);
   const [isVerifying, setIsVerifying] = useState(true);
 
   useEffect(() => {
@@ -98,6 +116,14 @@ export default function App() {
 
     verifyToken();
   }, [logout, setAuthenticated]);
+
+  if (sessionExpired) return (
+    <main className="grid min-h-screen place-content-center gap-4 p-6 text-center">
+      <h1 className="text-xl font-semibold">登录账号已变更</h1>
+      <p>为防止误写，当前页面已停止提交。请重新进入并核对账号。</p>
+      <button className="rounded-lg bg-accent p-3 text-white" onClick={() => window.location.replace('/')}>重新进入</button>
+    </main>
+  );
 
   if (isVerifying) {
     return (

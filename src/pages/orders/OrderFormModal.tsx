@@ -1,3 +1,4 @@
+import { formatLocalDate } from '../../lib/dateFilter';
 import ProductFields, { productsToForm, type ProductFormItem } from '../../components/orders/ProductFields';
 import { getOrderProducts, hasOrderProducts, summarizeProducts } from '../../lib/orderProducts';
 import { useEffect, useState } from 'react';
@@ -54,7 +55,7 @@ export default function OrderFormModal({ isOpen, editingOrder, brands, onClose, 
     if (editingOrder) {
       setFormData({
         title: editingOrder.title,
-        brandName: editingOrder.brandName,
+        brandName: editingOrder.brandName || '',
         type: editingOrder.type,
         status: editingOrder.status,
         actualAmount: editingOrder.actualAmount.toString(),
@@ -66,7 +67,7 @@ export default function OrderFormModal({ isOpen, editingOrder, brands, onClose, 
         products: productsToForm(getOrderProducts(editingOrder))
       });
     } else {
-      setFormData({ ...EMPTY_FORM, products: productsToForm([]) });
+      setFormData({ ...EMPTY_FORM, acceptDate: formatLocalDate(), products: productsToForm([]) });
     }
   }, [isOpen, editingOrder]);
 
@@ -82,7 +83,7 @@ export default function OrderFormModal({ isOpen, editingOrder, brands, onClose, 
         productName: hasOrderProducts(formData.type) ? summarizeProducts(products).productName : '',
         productValue: hasOrderProducts(formData.type) ? summarizeProducts(products).productValue : formData.type === 'ecard' ? Number(formData.productValue) || 0 : 0,
         products,
-        platforms: formData.platforms.split(',').map(s => s.trim()).filter(Boolean)
+        platforms: formData.platforms.split(/[,，、\n]/).map(s => s.trim()).filter(Boolean)
       });
     } catch (error) {
       showToast(error instanceof Error ? error.message : '操作失败', 'error');
@@ -97,12 +98,12 @@ export default function OrderFormModal({ isOpen, editingOrder, brands, onClose, 
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="order-title" className="block text-xs font-medium text-gray-700 mb-1">商单标题</label>
-            <input id="order-title" required type="text" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} className="w-full form-control" />
+            <input id="order-title" maxLength={100} required type="text" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} className="w-full form-control" />
           </div>
           <div>
             <label htmlFor="order-brand" className="block text-xs font-medium text-gray-700 mb-1">合作品牌</label>
             <input
-              id="order-brand"
+              id="order-brand" maxLength={50}
               required
               type="text"
               list="brand-options"
@@ -163,7 +164,9 @@ export default function OrderFormModal({ isOpen, editingOrder, brands, onClose, 
         {formData.type === 'ecard' && (
           <div>
             <label htmlFor="order-productValue2" className="block text-xs font-medium text-gray-700 mb-1">面值 (¥)</label>
-            <input id="order-productValue2" type="number" min="0" value={formData.productValue} onChange={e => setFormData({...formData, productValue: e.target.value})} placeholder="E卡面值" className="w-full form-control" />
+            <input id="order-productValue2" type="number" min="0" inputMode="decimal" step="0.01" title="金额最多两位小数"
+              onInvalid={e => { if (e.currentTarget.validity.stepMismatch) e.currentTarget.setCustomValidity('金额最多两位小数'); }}
+              onInput={e => e.currentTarget.setCustomValidity('')} value={formData.productValue} onChange={e => setFormData({...formData, productValue: e.target.value})} placeholder="E卡面值" className="w-full form-control" />
           </div>
         )}
         <div>

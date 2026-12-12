@@ -126,9 +126,10 @@ export const updatePaymentRecord = (userId: string, id: string, input: PaymentIn
 
   db.prepare(`
     UPDATE payments
-    SET orderNo = ?, brand = ?, amount = ?, type = ?, date = ?, dueDate = ?, settledDate = ?, method = ?
+    SET generated = CASE WHEN orderNo IS ? THEN generated ELSE 0 END,
+        orderNo = ?, brand = ?, amount = ?, type = ?, date = ?, dueDate = ?, settledDate = ?, method = ?
     WHERE id = ? AND userId = ?
-  `).run(orderNo, brand, amount, type, date, dueDate, settledDate, method, id, userId);
+  `).run(orderNo, orderNo, brand, amount, type, date, dueDate, settledDate, method, id, userId);
   logActivity(userId, 'update', 'payment', id, `更新账单: ${brand} ¥${amount}`);
   return db.prepare('SELECT * FROM payments WHERE id = ? AND userId = ?').get(id, userId);
 };

@@ -502,7 +502,7 @@ curl -H "Authorization: Bearer ${settings?.apiKey || 'YOUR_KEY'}" "${serverUrl}/
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-panda-black">系统设置</h1>
         <div className="flex items-center gap-3">
-          {activeTab !== 'backup' && activeTab !== 'security' && activeTab !== 'api' && activeTab !== 'about' && (
+          {(activeTab === 'profile' || activeTab === 'notifications') && (
             <button onClick={handleSave} disabled={isSaving} className="btn-sketch flex items-center gap-2 disabled:opacity-50">
               <Save size={18} />
               <span>{isSaving ? '保存中...' : '保存更改'}</span>
@@ -678,7 +678,7 @@ curl -H "Authorization: Bearer ${settings?.apiKey || 'YOUR_KEY'}" "${serverUrl}/
         onClose={setWebdavConflictConfirmFalse}
         onConfirm={confirmConflictUpload}
         title="云端备份已被其他设备更新"
-        message="强制上传会用当前设备数据覆盖云端备份。如果其他设备可能有新数据，建议先「恢复数据」合并后再上传。确定要强制覆盖吗？"
+        message="强制上传会用当前设备数据覆盖云端备份。如果其他设备可能有新数据，请先导出本地备份并核对云端内容。「恢复数据」会替换本地对应数据。确定要强制覆盖吗？"
         confirmText="强制覆盖"
         type="warning"
       />

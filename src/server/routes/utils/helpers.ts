@@ -118,5 +118,5 @@ export const validatePhone = (phone: string): boolean => {
 export const validateAmount = (amount: unknown): boolean => {
   if (amount === undefined || amount === null) return true;
   const num = Number(amount);
-  return !isNaN(num) && num >= 0 && num <= 99999999;
+  return Number.isFinite(num) && num >= 0 && num <= 99999999 && Math.round(num * 100) / 100 === num;
 };

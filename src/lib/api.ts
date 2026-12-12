@@ -241,9 +241,16 @@ export const apiFetch = async (path: string, options: RequestInit = {}): Promise
   return trackResponseBody(response, sessionController);
 };
 
+// Never attach another tab's credentials to this page's drafts.
+const storedToken = () => typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+let sessionToken = storedToken();
+export const bindSessionToken = (token: string | null) => { sessionToken = token; };
+export const sessionChanged = () => sessionToken !== storedToken();
+
 export const authFetch = (path: string, options: RequestInit = {}): Promise<Response> => {
   const headers = new Headers(options.headers);
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+  if (sessionChanged()) return Promise.reject(new Error('账号已切换，请刷新后重试'));
+  const token = sessionToken;
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`);
   }

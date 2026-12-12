@@ -1,7 +1,8 @@
 import { getOrderProducts, hasOrderProducts, summarizeProducts, validateOrderProducts } from '../../lib/orderProducts.js';
 import type { OrderProduct } from '../../types/index.js';
+import { createBrand } from './brandService.js';
 import db from '../db.js';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4, v5 as uuidv5, validate as validUuid } from 'uuid';
 import { logActivity } from '../routes/utils/index.js';
 import { formatLocalDate, generateOrderNo, isValidDateOnly, safeJsonParse, validateAmount } from '../routes/utils/helpers.js';
 import type { CountRow } from '../dbRows.js';
@@ -38,6 +39,8 @@ type OrderInput = {
   productName?: string | null;
   productValue?: number;
   products?: OrderProduct[];
+  ensureBrand?: boolean;
+  requestId?: string;
   operationDate?: string;
 };
 
@@ -134,14 +137,14 @@ const getBrandId = (userId: string, brandName: string | null): string | null => 
   return brand?.id || null;
 };
 
-const syncOrderTodo = (order: OrderRow, userId: string): void => {
+export const syncOrderTodo = (order: OrderRow, userId: string, previous?: OrderRow): void => {
   const brandId = getBrandId(userId, order.brandName);
   const existingGeneratedTodo = db.prepare(`
-    SELECT id FROM todos
-    WHERE orderId = ? AND userId = ? AND content LIKE '商单任务:%'
+    SELECT id, content, completed FROM todos
+    WHERE orderId = ? AND userId = ? AND generated = 1
     ORDER BY createdAt ASC
     LIMIT 1
-  `).get(order.id, userId) as { id: string } | undefined;
+  `).get(order.id, userId) as { id: string; content: string; completed: number } | undefined;
 
   if (existingGeneratedTodo) {
     db.prepare(`
@@ -149,8 +152,8 @@ const syncOrderTodo = (order: OrderRow, userId: string): void => {
     SET content = ?, completed = ?, dueDate = ?, category = ?, brandId = ?
     WHERE id = ? AND userId = ?
   `).run(
-      `商单任务: ${order.title}`,
-      order.status === 'completed' ? 1 : 0,
+      existingGeneratedTodo.content === `商单任务: ${previous?.title}` ? `商单任务: ${order.title}` : existingGeneratedTodo.content,
+      order.status !== 'in_progress' ? 1 : previous?.status === order.status ? existingGeneratedTodo.completed : 0,
       order.submitDate || null,
       order.brandName || null,
       brandId,
@@ -161,15 +164,15 @@ const syncOrderTodo = (order: OrderRow, userId: string): void => {
   }
 
   db.prepare(`
-    INSERT INTO todos (id, userId, content, priority, category, completed, dueDate, orderId, brandId)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO todos (id, userId, content, priority, category, completed, dueDate, orderId, brandId, generated)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `).run(
     uuidv4(),
     userId,
     `商单任务: ${order.title}`,
     'high',
     order.brandName || null,
-    order.status === 'completed' ? 1 : 0,
+    order.status !== 'in_progress' ? 1 : 0,
     order.submitDate || null,
     order.id,
     brandId,
@@ -185,13 +188,15 @@ const resolveOperationDate = (value: unknown): string => {
 const upsertPaymentFromOrder = (order: OrderRow, userId: string, operationDate?: string): string | null => {
   if (order.status !== 'completed' || !isMonetaryType(order.type) || toNumber(order.actualAmount) <= 0) {
     // 仅移除未结算的自动账单；已结算账单代表实际收款，商单状态回退不能删除
-    db.prepare("DELETE FROM payments WHERE orderNo = ? AND userId = ? AND (type IS NULL OR type <> 'settled')")
+    db.prepare("DELETE FROM payments WHERE generated = 1 AND orderNo = ? AND userId = ? AND (type IS NULL OR type <> 'settled')")
       .run(order.orderNo, userId);
     return null;
   }
 
-  const existing = db.prepare('SELECT * FROM payments WHERE orderNo = ? AND userId = ?').get(order.orderNo, userId) as { id: string; type?: string | null } | undefined;
+  const existing = db.prepare('SELECT * FROM payments WHERE orderNo = ? AND userId = ? ORDER BY generated DESC LIMIT 1').get(order.orderNo, userId) as { id: string; type?: string | null; generated: number } | undefined;
   if (existing) {
+    // A manual instalment plan belongs to the user. Show any difference in billing.
+    if (!existing.generated) return null;
     if (existing.type === 'settled') {
       // 已结算金额是实际收款历史，不随商单金额改写
       db.prepare('UPDATE payments SET brand = ? WHERE id = ? AND userId = ?')
@@ -209,8 +214,8 @@ const upsertPaymentFromOrder = (order: OrderRow, userId: string, operationDate?:
   const paymentId = uuidv4();
   const dueDate = resolveOperationDate(operationDate);
   db.prepare(`
-    INSERT INTO payments (id, userId, orderNo, brand, amount, type, date, dueDate, settledDate, method)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+    INSERT INTO payments (id, userId, orderNo, brand, amount, type, date, dueDate, settledDate, method, generated)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 1)
   `).run(
     paymentId,
     userId,
@@ -225,6 +230,9 @@ const upsertPaymentFromOrder = (order: OrderRow, userId: string, operationDate?:
   logActivity(userId, 'auto_create', 'payment', paymentId, `商单完成自动创建账单: ${order.brandName || '未知品牌'} ¥${order.actualAmount}`);
   return paymentId;
 };
+
+const removableAsset = `(saleStatus IS NULL OR saleStatus <> 'sold')
+  AND COALESCE(image, '') = '' AND COALESCE(images, '') IN ('', '[]')`;
 
 const upsertAssetFromOrder = (order: OrderRow, userId: string): void => {
   const existing = db.prepare('SELECT id, orderProductId, saleStatus FROM assets WHERE orderId = ? AND userId = ?').all(order.id, userId) as Array<{
@@ -252,14 +260,14 @@ const upsertAssetFromOrder = (order: OrderRow, userId: string): void => {
   }
   for (const asset of existing) {
     if (!retained.has(asset.id) && asset.saleStatus !== 'sold') {
-      db.prepare('DELETE FROM assets WHERE id = ? AND userId = ?').run(asset.id, userId);
+      db.prepare(`DELETE FROM assets WHERE id = ? AND userId = ? AND ${removableAsset}`).run(asset.id, userId);
     }
   }
 };
 
-export const syncOrderDerivedRecords = (order: OrderRow, userId: string, operationDate?: string): void => {
+export const syncOrderDerivedRecords = (order: OrderRow, userId: string, operationDate?: string, previous?: OrderRow): void => {
   const normalizedOrder = normalizeOrder(order);
-  syncOrderTodo(normalizedOrder, userId);
+  syncOrderTodo(normalizedOrder, userId, previous);
   upsertPaymentFromOrder(normalizedOrder, userId, operationDate);
   upsertAssetFromOrder(normalizedOrder, userId);
 };
@@ -289,7 +297,14 @@ export const createOrderWithTodo = (userId: string, orderData: OrderInput) => {
   const normalizedAcceptDate = normalizeDateInput(acceptDate, '接单日期');
   const normalizedSubmitDate = normalizeDateInput(submitDate, '提交日期');
 
-  const id = uuidv4();
+  // Scope retries to a single user and form. The existing primary key enforces uniqueness.
+  const { requestId } = orderData;
+  if (requestId !== undefined && !validUuid(requestId)) throw new Error('商单请求标识无效');
+  const id = requestId ? uuidv5(JSON.stringify([userId, requestId]), uuidv5.URL) : uuidv4();
+  if (requestId) {
+    const saved = getOrderById(userId, id);
+    if (saved) return saved;
+  }
   const orderNo = generateOrderNo();
   const normalizedStatus = assertValidOrderStatus(status) || 'in_progress';
   const normalizedType = assertValidOrderType(type) || 'paid';
@@ -319,23 +334,8 @@ export const createOrderWithTodo = (userId: string, orderData: OrderInput) => {
       normalizedProducts ? JSON.stringify(normalizedProducts) : null,
     );
 
-    const todoId = uuidv4();
-    const brandId = getBrandId(userId, brandName?.trim() || null);
-    db.prepare(`
-      INSERT INTO todos (id, userId, content, priority, category, completed, dueDate, orderId, brandId)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      todoId,
-      userId,
-      `商单任务: ${title.trim()}`,
-      'high',
-      brandName?.trim() || null,
-      normalizedStatus === 'completed' ? 1 : 0,
-      normalizedSubmitDate,
-      id,
-      brandId,
-    );
-
+    const name = brandName?.trim();
+    if (orderData.ensureBrand && name && !getBrandId(userId, name)) createBrand(userId, { name });
     const createdOrder = db.prepare('SELECT * FROM orders WHERE id = ? AND userId = ?').get(id, userId) as OrderRow;
     syncOrderDerivedRecords(createdOrder, userId, operationDate);
     logActivity(userId, 'create', 'order', id, `创建商单: ${title.trim()} (${orderNo})`);
@@ -436,7 +436,10 @@ export const updateOrderWithSync = (userId: string, orderId: string, updateData:
       userId,
     );
 
-    syncOrderDerivedRecords(newOrder, userId, updateData.operationDate);
+    if (updateData.ensureBrand && newOrder.brandName && !getBrandId(userId, newOrder.brandName)) {
+      createBrand(userId, { name: newOrder.brandName });
+    }
+    syncOrderDerivedRecords(newOrder, userId, updateData.operationDate, existing);
 
     if (updateData.status !== undefined && newOrder.status !== existing.status) {
       logActivity(userId, 'update_status', 'order', orderId, `商单状态变更: ${existing.title} (${existing.status} -> ${newOrder.status})`);
@@ -471,10 +474,11 @@ export const deleteOrderWithRelated = (userId: string, orderId: string) => {
     db.prepare('DELETE FROM paid_promotions WHERE orderId = ? AND userId = ?').run(orderId, userId);
     db.prepare('DELETE FROM publish_links WHERE orderId = ? AND userId = ?').run(orderId, userId);
     db.prepare('DELETE FROM comments WHERE orderId = ? AND userId = ?').run(orderId, userId);
-    db.prepare('DELETE FROM todos WHERE orderId = ? AND userId = ?').run(orderId, userId);
-    db.prepare("DELETE FROM payments WHERE orderNo = ? AND userId = ? AND (type IS NULL OR type <> 'settled')")
+    db.prepare('DELETE FROM todos WHERE orderId = ? AND userId = ? AND generated = 1').run(orderId, userId);
+    db.prepare('UPDATE todos SET orderId = NULL WHERE orderId = ? AND userId = ?').run(orderId, userId);
+    db.prepare("DELETE FROM payments WHERE generated = 1 AND orderNo = ? AND userId = ? AND (type IS NULL OR type <> 'settled')")
       .run(order.orderNo, userId);
-    db.prepare("DELETE FROM assets WHERE orderId = ? AND userId = ? AND (saleStatus IS NULL OR saleStatus <> 'sold')")
+    db.prepare(`DELETE FROM assets WHERE orderId = ? AND userId = ? AND ${removableAsset}`)
       .run(orderId, userId);
     db.prepare('DELETE FROM orders WHERE id = ? AND userId = ?').run(orderId, userId);
   });

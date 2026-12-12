@@ -1,3 +1,4 @@
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { Link, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Package, Receipt, CheckSquare, Users, BarChart3, Settings, FileText, X, PanelLeftClose, PanelLeft, Archive } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -23,6 +24,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ isOpen, onClose, collapsed, onToggleCollapse }: SidebarProps) {
+  const drawer = useDialogA11y<HTMLElement>(isOpen, onClose);
   const location = useLocation();
   const { settings } = useStore();
 
@@ -30,6 +32,10 @@ export default function Sidebar({ isOpen, onClose, collapsed, onToggleCollapse }
     <>
       {/* Mobile sidebar */}
       <aside
+        ref={drawer}
+        role="dialog"
+        aria-label="导航菜单"
+        aria-modal={isOpen}
         inert={!isOpen}
         aria-hidden={!isOpen}
         className={clsx(
@@ -113,7 +119,7 @@ export default function Sidebar({ isOpen, onClose, collapsed, onToggleCollapse }
               <span className="text-[#f5f5f5]">KOL</span>
               <span className="text-[#f5f5f5]/60">Flow</span>
             </div>
-            <div className="text-[10px] text-[#f5f5f5]/40 tracking-wide mt-0.5">
+            <div className="text-[10px] text-[#f5f5f5]/65 tracking-wide mt-0.5">
               达人商单流
             </div>
           </div>
