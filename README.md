@@ -1,5 +1,9 @@
 # KOLFlow · 自媒体商单管理
 
+![React 19](https://img.shields.io/badge/React-19-blue.svg)
+![Node.js 推荐 22.12+](https://img.shields.io/badge/Node.js-22.12%2B-green.svg)
+[![AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
+
 这周要交哪几篇稿？上个月发的那条视频，尾款到了没？品牌寄来的键盘是要归还，还是算置换收入？
 
 KOLFlow 把这些事放在同一笔商单里。接单时记一次品牌、报价和排期，交稿前看待办，发布后留链接，结单时再按合作方式核对账单或资产。可以部署在自己的 NAS 上，电脑和 Android 手机共用一份数据。
@@ -25,6 +29,12 @@ KOLFlow 把这些事放在同一笔商单里。接单时记一次品牌、报价
 | 完成付费或直发商单 | 创建或更新关联账单。分期收款时，可以回商单详情核对差额。 |
 | 完成置换或 E 卡商单 | 创建或更新关联资产。资产标记为「已出」后，相关收入会反映在品牌和统计页。 |
 | 复盘 | 在仪表盘和统计页查看收入，按品牌查合作记录，需要追溯修改时查看操作日志。 |
+
+<p align="center">
+  <img src="public/store-listing/pc/01-orders-1854x1236.png" alt="KOLFlow 电脑端：商单进度" width="32%">
+  <img src="public/store-listing/pc/02-workflow-1854x1236.png" alt="KOLFlow 电脑端：待办联动" width="32%">
+  <img src="public/store-listing/pc/03-insights-1854x1236.png" alt="KOLFlow 电脑端：收入与资产统计" width="32%">
+</p>
 
 **改报价，去商单；记回款，去账单。** 数据从商单向下同步。修改已完成商单的金额、品牌或商品信息，可能更新关联账单和资产。反过来，单独编辑或删除账单、资产、待办，不会改动原商单。
 
@@ -78,6 +88,12 @@ docker compose ps
 ## Android 客户端
 
 先部署服务端，再在手机登录页填写服务端地址，使用已有账号登录。手机上的 `localhost` 指向手机自己；在家用 `http://192.168.1.10:3000` 这样的 NAS 地址，外出使用已配置好证书的 HTTPS 域名。HTTP 下的认证字段加密不能替代整条连接的 HTTPS 保护。
+
+<p align="center">
+  <img src="public/store-listing/mobile/01-orders-1125x2436.png" alt="KOLFlow 手机端：商单进度" width="32%">
+  <img src="public/store-listing/mobile/02-workflow-1125x2436.png" alt="KOLFlow 手机端：待办联动" width="32%">
+  <img src="public/store-listing/mobile/03-insights-1125x2436.png" alt="KOLFlow 手机端：收入与资产统计" width="32%">
+</p>
 
 <details>
 <summary>自行构建 APK</summary>
