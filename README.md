@@ -1,295 +1,123 @@
-# KOLFlow
+# KOLFlow · 自媒体商单管理
+
+这周要交哪几篇稿？上个月发的那条视频，尾款到了没？品牌寄来的键盘是要归还，还是算置换收入？
+
+KOLFlow 把这些事放在同一笔商单里。接单时记一次品牌、报价和排期，交稿前看待办，发布后留链接，结单时再按合作方式核对账单或资产。可以部署在自己的 NAS 上，电脑和 Android 手机共用一份数据。
+
+[官网](https://kolflow.hicp.fun/) · [图文教程](https://post.smzdm.com/p/a6zg63m0/) · [Docker 部署](#deployment) · [数据联动](#features) · [Android](#android-app) · [API](#api-docs) · [更新日志](#changes)
 
 <p align="center">
   <img src="public/github.png" alt="KOLFlow" width="800">
 </p>
 
-<p align="center">
-  <strong>达人商单流管理系统</strong><br>
-  <sub>KOL Business Collaboration Management System</sub>
-</p>
-
-<p align="center">
-  <strong>轻松管理每一笔合作，让商单管理更高效</strong><br>
-  <sub>Efficient business collaboration tracking for KOLs</sub>
-</p>
-
-<p align="center">
-  <a href="#features">Features</a> •
-  <a href="#getting-started">Getting Started</a> •
-  <a href="#tutorial">Tutorial</a> •
-  <a href="#android-app">Android App</a> •
-  <a href="#deployment">Deployment</a> •
-  <a href="#api-docs">API Docs</a> •
-  <a href="#tech-stack">Tech Stack</a> •
-  <a href="#-更新日志--changelog">Changelog</a>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Node.js-20+-green.svg" alt="Node.js">
-  <img src="https://img.shields.io/badge/React-19-blue.svg" alt="React">
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="License: GNU AGPL v3.0">
-  </a>
-</p>
-
-<p align="center">
-  <a href="https://kolflow.hicp.fun/"><strong>🌐 官方网站 | Official Website: https://kolflow.hicp.fun</strong></a>
-</p>
-
----
+<a id="features"></a>
 
 <a id="tutorial"></a>
 
-## Tutorial | 使用教程
+## 从接单到回款
 
-值得买详细教程：[KOLFlow 达人商单管理系统使用教程](https://post.smzdm.com/p/a6zg63m0/)
+比如，同一个品牌找你做两次合作。第一次付稿费，第二次用产品置换。两笔都要交稿，但对账时只有第一笔该出现在应收款里。
 
----
+| 操作 | KOLFlow 如何处理 |
+| --- | --- |
+| 新建商单 | 自动生成待办。常接的合作可以存成模板，下次套用时会生成新的单号和接单日期。 |
+| 交稿、发布 | 用日历查排期，在商单里记录发布链接、评论和推广费用。 |
+| 完成付费或直发商单 | 创建或更新关联账单。分期收款时，可以回商单详情核对差额。 |
+| 完成置换或 E 卡商单 | 创建或更新关联资产。资产标记为「已出」后，相关收入会反映在品牌和统计页。 |
+| 复盘 | 在仪表盘和统计页查看收入，按品牌查合作记录，需要追溯修改时查看操作日志。 |
 
-<a id="features"></a>
+**改报价，去商单；记回款，去账单。** 数据从商单向下同步。修改已完成商单的金额、品牌或商品信息，可能更新关联账单和资产。反过来，单独编辑或删除账单、资产、待办，不会改动原商单。
 
-## Features | 功能特性
+> **删除前先看关联记录。** 改类型、回退进度或删除商单，系统会调整相应的自动记录。删除还会影响发布链接、评论和推广记录。从 v1.4.10 起，回退或删除时会保留手工账单、已结算账单、带图资产和已售资产。只想停止催办，可以取消商单，不必删除。
 
-| Feature | 功能 |
-|---------|------|
-| 📊 Dashboard | 📊 仪表盘 |
-| 📦 Order Management | 📦 商单管理 |
-| 🧩 Order Templates | 🧩 商单模板与一键创建 |
-| ✅ Todo & Calendar | ✅ 待办/日历 |
-| 💰 Billing | 💰 账单管理 |
-| 🏢 Brand Management | 🏢 品牌管理 |
-| 🎁 Asset Library | 🎁 资产库 |
-| 📈 Analytics | 📈 数据统计 |
-| 📋 Activity Logs | 📋 操作日志 |
-| � Paid Promotion Tracking | 📢 付费推广追踪 |
-| � API Key Management | 🔐 API Key 管理 |
-| 🎨 Themes | 🎨 主题外观 |
-| 📱 Android App | 📱 Android 客户端 |
-
-### Data Linkage | 数据联动
-
-KOLFlow 以商单详情作为主数据。商单会向下同步待办、账单和资产；账单、资产、待办也可以独立存在和独立修改，它们的编辑或删除不会反向修改或删除商单。
-
-| Action | 操作 | Effect | 效果 |
-|--------|------|--------|------|
-| Create Order | 创建商单 | Auto-create Todo | 自动创建待办 |
-| Create from Template | 从模板创建商单 | Generate a fresh order number/date and Todo | 生成全新商单号、当天接单日期和待办 |
-| Complete Order (Paid/Direct) | 商单完成（付费/直发） | Create or update Bill | 创建或更新关联账单 |
-| Complete Order (Exchange/E-card) | 商单完成（置换/E卡） | Create or update Asset | 创建或更新关联资产 |
-| Edit completed Order | 修改已完成商单 | Sync Bill/Asset from order fields | 按商单详情同步账单/资产的品牌、金额、商品信息 |
-| Change Order type/status | 修改商单类型/状态 | Rebuild matching derived data | 按商单状态和类型重建对应下游数据 |
-| Delete Order | 删除商单 | Delete related generated data | 删除关联账单、资产、待办、发布链接、评论和推广记录 |
-| Delete Brand | 删除品牌 | Clear brand info | 品牌信息置空 |
-| Mark Asset as Sold | 资产标记已出 | Update brand income, reflect in dashboard/analytics | 更新品牌收入，计入仪表盘和统计 |
-| Edit/Delete Bill, Asset, Todo | 编辑/删除账单、资产、待办 | Do not change Order | 不反向修改或删除商单 |
-| Import old backup | 导入旧版备份 | Backfill missing derived data | 按商单自动补齐旧数据缺失的账单、资产和待办 |
-
----
-
+<a id="deployment"></a>
 <a id="getting-started"></a>
 
-## Getting Started | 快速开始
+## Docker 部署
 
-### Requirements | 环境要求
-
-- **Node.js >= 20.19.0** or **>= 22.12.0**
-- npm >= 9
-- Android App build only | 仅构建 Android App 需要：
-  - JDK 21+
-  - Android Studio / Android SDK
-
-> **Note**: Due to `@vitejs/plugin-react@5.x`, Node.js version must be >= 20.19.0.
-
-### Installation | 安装
+仓库的 [Compose 配置](docker-compose.yml) 使用 `ghcr.io/panda-995/kolflow:latest`，支持 AMD64 和 ARM64。使用现成镜像不需要安装 Node.js。
 
 ```bash
 git clone https://github.com/Panda-995/KOLFlow.git
 cd KOLFlow
-npm install
 ```
 
-### Configuration | 配置
+在 `docker-compose.yml` 同级新建 `.env`。下面的值都要替换，**不要沿用默认邀请码**。可用 `openssl rand -hex 32` 生成签名密钥，另设一组独立的邀请码。
 
-Create `.env` file:
-
-```env
-NODE_ENV=production
-PORT=3000
-JWT_SECRET=your-secret-key-here
-INVITE_CODE=your-invite-code
-CORS_ORIGIN=*
-DATA_DIR=./data
+```dotenv
+JWT_SECRET=替换为随机生成的长密钥
+INVITE_CODE=替换为自己的注册邀请码
 ```
-
-### Run | 运行
 
 ```bash
-# Development | 开发模式
-npm run dev
-
-# Production | 生产构建
-npm run build
-npm run build:server
-NODE_ENV=production node build/server.js
+docker compose up -d
+docker compose ps
+docker compose logs --tail=50 kolflow
 ```
 
-Windows PowerShell production example:
+打开 [本机首页](http://localhost:3000)，点「注册账号」，填写邮箱、密码和刚设置的邀请码。部署在 NAS 上时，用 NAS 的局域网 IP 替换 `localhost`。服务状态可以通过 [健康检查](http://localhost:3000/api/health) 确认。
 
-```powershell
-npm run build
-npm run build:server
-$env:NODE_ENV = "production"
-node build/server.js
+- **端口被占用**：将 Compose 中的 `3000:3000` 改为 `3080:3000`，浏览器改用 3080 端口。容器内部端口保持不变。
+- **数据存放**：默认命名卷 `kolflow-data` 挂载到 `/app/data`。如果改为 NAS 文件夹，先确认容器可写。不要用 `docker compose down -v` 做日常更新，它会删除命名卷。
+- **外网访问**：默认允许 HTTP，`CORS_ORIGIN` 默认为 `*`。建议配置有效证书及 HTTPS 反向代理，按实际访问来源设置允许列表。只有前一跳是受控代理时才设置 `TRUST_PROXY=1`，确认 HTTPS 可用后再启用 `ENFORCE_HTTPS=true`。
+
+### 备份和升级
+
+先导出完整 JSON，另存到部署目录之外。需要定时备份时，可在云端同步页配置 WebDAV。CSV 用于整理表格，不建议拿它替代完整备份。
+
+```bash
+docker compose pull
+docker compose up -d
+docker compose ps
 ```
 
-The development server listens on `0.0.0.0:3000`, so devices on the same LAN can access it through:
-
-```text
-http://<your-computer-lan-ip>:3000
-```
-
-### First Use | 首次使用
-
-1. Visit http://localhost:3000
-2. Click "注册账号" (Register)
-3. Enter email, password, and invite code
-
----
+升级到 v1.4.10 时，首次启动会给账单和待办增加来源标记。若要回退，请使用升级前的备份。导入旧备份可能补齐缺失的自动账单、资产和待办，恢复后记得抽查几笔已完成的商单。
 
 <a id="android-app"></a>
 
-## Android App | Android 客户端
+## Android 客户端
 
-KOLFlow provides a Capacitor-based Android app. The mobile app reuses the same backend and most of the same Web UI. On the login screen, the app asks for a server address first, then uses the account/password from that server to sign in.
+先部署服务端，再在手机登录页填写服务端地址，使用已有账号登录。手机上的 `localhost` 指向手机自己；在家用 `http://192.168.1.10:3000` 这样的 NAS 地址，外出使用已配置好证书的 HTTPS 域名。HTTP 下的认证字段加密不能替代整条连接的 HTTPS 保护。
 
-### Server Address | 服务端地址
+<details>
+<summary>自行构建 APK</summary>
 
-Use an HTTPS address that the phone can actually reach and whose certificate is valid:
-
-| Device | 服务端地址示例 |
-|--------|----------------|
-| Android emulator / test device | `https://kolflow-test.example.com` |
-| Real Android phone | `https://kolflow.example.com` |
-
-The Android app supports reachable HTTP and HTTPS server addresses. Authentication payloads are encrypted over HTTP; HTTPS with a trusted certificate is recommended to protect the complete connection. On a real phone, use the server's LAN IP or domain instead of `localhost`, `127.0.0.1`, or `0.0.0.0`.
-
-### Build APK | 构建 APK
+准备好下方的源码开发环境、JDK 21+ 和 Android SDK。若 Gradle 使用了旧版 Java，先检查 `JAVA_HOME`。
 
 ```bash
-# Build web assets and sync native project
 npm run cap:sync
-
-# Build Android debug APK
 cd android
 ./gradlew assembleDebug
 ```
 
-Windows PowerShell example:
+Windows PowerShell 将最后一行换成 `.\gradlew.bat assembleDebug`。产物为 `android/app/build/outputs/apk/debug/app-debug.apk`。图标源文件为 `public/app.png`，构建时可通过 `VITE_APP_DOWNLOAD_URL` 覆盖「设置 → 关于项目」中的下载地址。
 
-```powershell
-npm run cap:sync
-cd android
-.\gradlew.bat assembleDebug
-```
+</details>
 
-If Gradle reports that Java 8 is being used, set `JAVA_HOME` to a JDK 21+ installation before building.
+## 源码开发
 
-Example with Temurin JDK 21 on Windows:
-
-```powershell
-$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot"
-$env:Path = "$env:JAVA_HOME\bin;$env:Path"
-.\gradlew.bat assembleDebug
-```
-
-The debug APK will be generated at:
-
-```text
-android/app/build/outputs/apk/debug/app-debug.apk
-```
-
-### Mobile Notes | 移动端说明
-
-- App name: `KOLFlow`
-- App icon source: `public/app.png`
-- The Android app allows cleartext HTTP on purpose so that LAN self-hosted servers (e.g. `http://192.168.x.x:3000`) work out of the box. Authentication payloads are additionally encrypted at the application layer; HTTPS with a valid certificate is strongly recommended whenever the server is reachable beyond the LAN.
-- The APP download/update link shown in “设置－关于项目” can be overridden at build time with `VITE_APP_DOWNLOAD_URL`.
-
----
-
-<a id="deployment"></a>
-
-## Deployment | 部署
-
-### Docker (Recommended) | Docker 部署（推荐）
-
-支持多架构镜像：amd64 (x86_64) 和 arm64 (Apple Silicon, 树莓派等)
+建议 Node.js 22.12+、npm 9+。在仓库根目录准备好前面的 `.env`，开发时不要设置 `NODE_ENV=production`。如已启动 Docker，请先停掉同端口实例或为本地服务另设 `PORT`。
 
 ```bash
-# 拉取并启动（自动选择对应架构）
-docker compose up -d
-
-# 如果使用旧版 Docker Compose
-docker-compose up -d
-
-# 或手动指定镜像（HTTP/HTTPS 均可访问）
-docker run -d -p 3000:3000 \
-  -v kolflow-data:/app/data \
-  -e JWT_SECRET=your-secret \
-  -e INVITE_CODE=your-code \
-  ghcr.io/panda-995/kolflow:latest
+npm install
+npm run dev
 ```
 
-> 注意：必须挂载 `/app/data` 卷（如上例 `-v kolflow-data:/app/data`）。数据库与上传文件都在该目录内，未挂卷时容器删除即丢失数据。
-
-请勿让应用的 Docker 配置版 与绿联应用中心版同时读写同一数据库目录。切换部署方式时，先停止原实例，再复制完整数据目录或恢复备份。
-
-**镜像标签**:
-
-| Tag | 说明 |
-|-----|------|
-| `latest` | 最新版（多架构） |
-| `1.4.10` | v1.4.10 固定版本（多架构） |
-| `arm64` | ARM64 架构专用 |
-| `amd64` | x86_64 架构专用 |
-
-Set environment variables | 设置环境变量:
-```bash
-export JWT_SECRET=your-secret-key
-export INVITE_CODE=your-invite-code
-# 默认允许 HTTP/HTTPS 域名、局域网和 App 访问；如需收紧可改为逗号分隔域名
-export CORS_ORIGIN=*
-# 默认保留 HTTP；如已配置 HTTPS 反向代理，可按需改为 true
-export ENFORCE_HTTPS=false
-docker compose up -d
-```
-
-> 安全提示：未设置 `INVITE_CODE` 时使用内置默认邀请码，任何知道该默认值的人都能注册账号；自托管实例（尤其暴露公网时）请务必通过环境变量设置自己的邀请码。备份文件包含 `API Key` 等敏感信息，请妥善保管。
-
-KOLFlow 默认保留完整 HTTP 页面、注册、登录和业务功能。登录、注册、修改邮箱/密码和账号注销使用 `RSA-OAEP-256 + AES-256-GCM` 混合加密，HTTP 请求体不会直接出现邮箱、密码或邀请码；一次性挑战值会阻止抓包密文被重复提交。HTTPS 仍是推荐部署方式，因为 HTTP 页面本身无法抵御主动中间人篡改。配置 HTTPS 反向代理并启用 `ENFORCE_HTTPS=true` 时，**必须同时设置 `TRUST_PROXY=1`**：否则服务端无法识别代理转发的 `X-Forwarded-Proto`，会把所有请求视为明文并拒绝（返回 426），应用不可用。仅在受控代理之后才开启该选项，直连部署请保持关闭。
-
-GitHub Actions 会优先发布 GHCR 镜像；Docker Hub 只有配置了 `DOCKER_HUB_USERNAME` 和 `DOCKER_HUB_TOKEN` secrets 时才会同步发布。如果拉取镜像提示 `manifest unknown`，先确认镜像名为全小写：
-
-```bash
-docker pull ghcr.io/panda-995/kolflow:latest
-```
-
-若刚推送代码，请等待 GitHub Actions 中 `merge-manifest` 步骤完成；如果使用旧版 Docker、NAS 面板或镜像代理仍无法拉取，可临时指定架构标签：
-
-```bash
-# x86_64 / AMD64 设备
-docker pull ghcr.io/panda-995/kolflow:amd64
-
-# ARM64 设备
-docker pull ghcr.io/panda-995/kolflow:arm64
-```
-
----
+生产构建依次执行 `npm run build` 和 `npm run build:server`，设置环境变量 `NODE_ENV=production` 后运行 `node build/server.js`。
 
 <a id="api-docs"></a>
 
-## API Docs | API 文档
+## API 接入
+
+自动化脚本优先使用外部 API。请求头使用 `Authorization: Bearer <API_KEY>`，不要把密钥放进 URL。以下示例假定已在当前终端设置 `KOLFLOW_API_KEY`：
+
+```bash
+curl -H "Authorization: Bearer $KOLFLOW_API_KEY" http://localhost:3000/api/external/orders
+```
+
+<details>
+<summary>展开内部接口、外部 API 和鉴权说明</summary>
+
 
 除 `/api/health`、注册、登录和用户检查外，内部业务 API 需要 Bearer Token 认证（`Authorization: Bearer <token>`）。
 
@@ -442,16 +270,16 @@ GET    /api/external/statistics      # 获取统计数据
 GET    /api/external/export          # 导出数据（包含商单、账单、品牌、资产、推广记录等）
 ```
 
-External order create/update supports `productName` and `productValue`. When an Exchange/E-card order is marked as completed through the external API, KOLFlow will create the related Asset automatically.
+通过外部 API 创建或更新商单时可以传入 `productName` 和 `productValue`。置换或 E 卡商单完成后会自动生成关联资产。
 
----
+</details>
 
 <a id="tech-stack"></a>
 
 ## Tech Stack | 技术栈
 
-| Category | 分类 | Tech | 技术 |
-|----------|------|------|------|
+| Category | 分类 | 技术 |
+|----------|------|------|
 | Frontend | 前端 | React 19, TypeScript, Tailwind CSS |
 | Backend | 后端 | Express, better-sqlite3 |
 | State | 状态 | Zustand |
@@ -463,9 +291,8 @@ External order create/update supports `productName` and `productValue`. When an 
 | Deployment | 部署 | Docker / Docker Compose, UGOS UPK, Capacitor (Android APK) |
 
 ---
-
-## 📝 更新日志 | Changelog
-
+<a id="changes"></a>
+## 更新日志
 ### 2026-12-13 · v1.4.10
 
 - 修复多标签页切换账号后旧草稿可能写入新账号的问题。新建商单重试时复用同一请求标识，避免重复创建。关联列表加载失败时可单独刷新。
@@ -475,6 +302,8 @@ External order create/update supports `productName` and `productValue`. When an 
 - 云端同步页统一使用「保存配置」。官网补全 Docker 部署所需的密钥和邀请码配置。
 - 升级前请先导出完整 JSON 备份。首次启动时会为账单和待办增加来源标记，数据目录及备份格式保持不变。若需回退，请使用升级前的备份。
 - Web、Docker 和 Android 为 1.4.10，Android versionCode 17，UGOS Pro 为 1.4.10.0019。
+
+<details><summary>历史版本</summary>
 
 ### 2026-10-22 · v1.4.9
 
@@ -711,7 +540,7 @@ External order create/update supports `productName` and `productValue`. When an 
 - **主题外观**: 支持多套主题配色（熊猫黑/深海蓝/森林绿/落日橙/薰衣紫）切换
 - **剪贴板功能**: 修复复制到剪贴板兼容性问题
 
----
+</details>
 
 ## License | 许可证
 
