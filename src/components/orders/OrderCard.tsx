@@ -1,9 +1,9 @@
 import { getOrderProducts, hasOrderProducts } from '../../lib/orderProducts';
 import { memo, useEffect, useRef, useState } from 'react';
 import { clsx } from 'clsx';
-import { Edit2, Trash2, ChevronDown } from 'lucide-react';
+import { Edit2, Trash2, ChevronDown, CalendarDays } from 'lucide-react';
 import { Order, OrderStatus } from '../../types';
-import { ORDER_STATUS_MAP, ORDER_TYPE_MAP, getPlatformIcon } from '../../constants/orders';
+import { ORDER_STATUS_MAP, ORDER_TYPE_MAP } from '../../constants/orders';
 
 const statusMap = ORDER_STATUS_MAP;
 const typeMap = ORDER_TYPE_MAP;
@@ -47,36 +47,20 @@ export default memo(function OrderCard({ order, onDelete, onStatusChange, onEdit
     };
   }, [showStatusMenu]);
 
-  const statusBgColor = {
-    in_progress: 'from-amber-50 to-orange-50 border-amber-200',
-    completed: 'from-emerald-50 to-green-50 border-emerald-200',
-    cancelled: 'from-red-50 to-rose-50 border-red-200',
-  }[order.status] || 'from-gray-50 to-slate-50 border-gray-200';
+  const products = getOrderProducts(order);
+  const exchange = order.type === 'product_exchange';
+  const amount = order.type === 'ecard' ? order.productValue : order.actualAmount;
 
   return (
-    <article
-      className={clsx(
-        "relative rounded-2xl border-2 bg-gradient-to-br p-4 transition-all duration-300 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-        statusBgColor,
-        "hover:-translate-y-0.5 hover:border-panda-black/30",
-        // 状态菜单展开时抬高层级，避免被相邻卡片盖住
-        showStatusMenu && "z-20"
-      )}
-    >
+    <article data-status={order.status} className={clsx('card order-card relative p-4 transition-shadow', showStatusMenu && 'z-20')}>
       <button type="button" aria-label={`查看商单 ${order.title}`} onClick={onView}
-        className="absolute inset-0 rounded-2xl cursor-pointer focus-visible:ring-2 focus-visible:ring-accent" />
-      <div className="pointer-events-none absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-panda-white/40 to-transparent rounded-bl-full rounded-tr-2xl" />
-      
+        className="absolute inset-0 rounded-2xl cursor-pointer" />
       <div className="relative pointer-events-none">
-        <div className="flex flex-wrap gap-2 items-start justify-between mb-3">
-          <div className="flex-1 min-w-[140px]">
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="text-[10px] font-mono text-gray-600 bg-panda-white/60 px-2 py-0.5 rounded-full">{order.orderNo}</span>
-              <span className="text-sm">{typeInfo.icon}</span>
-            </div>
-            <h3 className="font-bold text-base text-panda-black truncate leading-tight">{order.title}</h3>
-          </div>
-          <div className="pointer-events-auto flex items-center gap-1 ml-auto">
+        <div className="flex gap-2 items-center justify-between mb-3">
+          <span className="text-xs font-mono text-gray-500 truncate" title={order.orderNo}>
+            {order.orderNo.length > 18 ? '#' + order.orderNo.slice(-10) : order.orderNo}
+          </span>
+          <div className="pointer-events-auto flex items-center gap-1 ml-auto shrink-0">
             <div className="relative" ref={statusMenuRef}>
               <button
                 ref={statusMenuTriggerRef}
@@ -85,13 +69,13 @@ export default memo(function OrderCard({ order, onDelete, onStatusChange, onEdit
                 aria-haspopup="menu"
                 aria-expanded={showStatusMenu}
                 aria-label={`修改商单状态，当前${statusInfo.label}`}
-                className={clsx("status-badge flex items-center gap-1 text-[11px]", statusInfo.color)}
+                className={clsx("status-badge flex items-center gap-2 text-xs border-transparent py-1.5 px-2", statusInfo.color)}
               >
-                {statusInfo.icon} {statusInfo.label}
+                <span className="size-1.5 bg-current rounded-full" /> {statusInfo.label}
                 <ChevronDown size={10} />
               </button>
               {showStatusMenu && (
-                <div role="menu" aria-label="商单状态" className="absolute right-0 top-full mt-1 dropdown-panel z-10 min-w-[154px] max-w-[min(240px,70vw)] overflow-hidden">
+                <div role="menu" aria-label="商单状态" className="absolute right-0 top-full mt-1 p-1 dropdown-panel z-10 min-w-[154px] max-w-[min(240px,70vw)] overflow-hidden">
                   {Object.entries(statusMap).map(([key, value]) => (
                     <button
                       key={key}
@@ -106,7 +90,7 @@ export default memo(function OrderCard({ order, onDelete, onStatusChange, onEdit
                           : "hover:bg-panda-black/10"
                       )}
                     >
-                      {value.icon} {value.label}
+                      <span className="size-1.5 bg-current rounded-full" /> {value.label}
                     </button>
                   ))}
                   {statusChangeWarning && (
@@ -117,89 +101,48 @@ export default memo(function OrderCard({ order, onDelete, onStatusChange, onEdit
                 </div>
               )}
             </div>
-            <div className="flex items-center gap-0.5 max-md:opacity-100 opacity-0 group-hover:opacity-100 hover-visible transition-opacity">
-              <button type="button" onClick={onEdit} aria-label={`编辑商单 ${order.title}`} className="p-1.5 text-gray-600 hover:text-panda-black hover:bg-panda-white/80 rounded-lg transition-colors" title="编辑">
-                <Edit2 size={12} />
+            <div className="flex items-center">
+              <button type="button" onClick={onEdit} aria-label={`编辑商单 ${order.title}`} className="p-2 text-gray-600 hover:text-panda-black hover:bg-gray-100 rounded-lg transition-colors" title="编辑">
+                <Edit2 size={14} />
               </button>
-              <button type="button" onClick={onDelete} aria-label={`删除商单 ${order.title}`} className="p-1.5 text-danger hover:bg-panda-white/80 rounded-lg transition-colors" title="删除">
-                <Trash2 size={12} />
+              <button type="button" onClick={onDelete} aria-label={`删除商单 ${order.title}`} className="p-2 text-gray-500 hover:bg-red-50 hover:text-danger rounded-lg transition-colors" title="删除">
+                <Trash2 size={14} />
               </button>
             </div>
           </div>
         </div>
 
-        <div className="bg-panda-white/70 rounded-xl border border-panda-black/10 p-3 space-y-2">
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-purple-100 to-violet-100 flex items-center justify-center flex-shrink-0">
-                <span className="text-xs">🏢</span>
-              </div>
-              <div className="min-w-0">
-                <span className="text-gray-600 text-[10px] block leading-none">品牌</span>
-                <span className="font-medium text-gray-700 truncate block">{order.brandName || '未知品牌'}</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-100 to-green-100 flex items-center justify-center flex-shrink-0">
-                <span className="text-xs">💰</span>
-              </div>
-              <div className="min-w-0">
-                <span className="text-gray-600 text-[10px] block leading-none">
-                  {order.type === 'product_exchange' ? '产品' : order.type === 'ecard' ? '面值' : '金额'}
-                </span>
-                {order.type === 'product_exchange' ? (
-                  <span className="font-medium text-gray-700 block truncate">{getOrderProducts(order).map(product => product.productName).join('、') || '-'}</span>
-                ) : order.type === 'ecard' ? (
-                  <span className="font-semibold text-success block [overflow-wrap:anywhere]">¥{(order.productValue || 0).toLocaleString()}</span>
-                ) : (
-                  <span className="font-semibold text-success block [overflow-wrap:anywhere]">{order.actualAmount > 0 ? `¥${order.actualAmount.toLocaleString()}` : '-'}</span>
-                )}
-              </div>
-            </div>
-            {hasOrderProducts(order.type) && (
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-pink-100 to-rose-100 flex items-center justify-center flex-shrink-0">
-                  <span className="text-xs">💎</span>
-                </div>
-                <div className="min-w-0">
-                  <span className="text-gray-600 text-[10px] block leading-none">产品价值（{getOrderProducts(order).length}件）</span>
-                  <span className="font-semibold text-success block [overflow-wrap:anywhere]">¥{(order.productValue || 0).toLocaleString()}</span>
-                </div>
-              </div>
-            )}
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-100 to-cyan-100 flex items-center justify-center flex-shrink-0">
-                <span className="text-xs">📅</span>
-              </div>
-              <div className="min-w-0">
-                <span className="text-gray-600 text-[10px] block leading-none">交稿</span>
-                <span className="font-medium text-gray-700 block">{order.submitDate || '-'}</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-100 to-amber-100 flex items-center justify-center flex-shrink-0">
-                <span className="text-xs">📊</span>
-              </div>
-              <div className="min-w-0">
-                <span className="text-gray-600 text-[10px] block leading-none">类型</span>
-                <span className="font-medium text-gray-700 block">{typeInfo.label}</span>
-              </div>
+        <div className="flex items-center gap-3">
+          <span className="order-monogram" aria-hidden="true">{(order.brandName || order.title).slice(0, 1)}</span>
+          <div className="min-w-0">
+            <h3 className="font-semibold text-base truncate" title={order.title}>{order.title}</h3>
+            <div className="mt-1 flex items-center gap-2 text-xs text-gray-500">
+              <span className="truncate">{order.brandName || '未知品牌'}</span>
+              <span aria-hidden>·</span><span className="shrink-0">{typeInfo.label}</span>
             </div>
           </div>
         </div>
-
-        {order.platforms?.length > 0 && (
-          <div className="flex items-center gap-1.5 mt-3 flex-wrap">
-            {order.platforms.slice(0, 3).map(p => (
-              <span key={p} className="text-[10px] bg-panda-white/85 px-2.5 py-1 rounded-full text-gray-600 border border-panda-white/50 shadow-sm font-medium">
-                {getPlatformIcon(p)} {p}
-              </span>
+        <dl className="flex flex-wrap items-center justify-between gap-3 my-4 text-xs text-gray-500">
+          <div>
+            <dt>{exchange ? '产品' : order.type === 'ecard' ? '面值' : '金额'}</dt>
+            <dd className="mt-0.5 text-primary text-lg font-semibold [overflow-wrap:anywhere]">
+              {exchange ? products.map(p => p.productName).join('、') || '-' : amount ? '¥' + amount.toLocaleString() : '—'}
+            </dd>
+          </div>
+          {hasOrderProducts(order.type) && <div>
+            <dt>产品价值（{products.length}件）</dt>
+            <dd className="mt-1 text-primary text-sm font-semibold [overflow-wrap:anywhere]">¥{(order.productValue || 0).toLocaleString()}</dd>
+          </div>}
+        </dl>
+        <div className="flex flex-wrap gap-2 items-center justify-between border-t border-border/80 pt-3 text-xs text-gray-600">
+          <div className="flex flex-wrap gap-1">
+            {order.platforms?.slice(0, 3).map(p => (
+              <span key={p} className="bg-bg-secondary px-2 py-1 rounded-md [overflow-wrap:anywhere]">{p}</span>
             ))}
-            {order.platforms.length > 3 && (
-              <span className="text-[10px] text-gray-500 bg-panda-white/50 px-2 py-1 rounded-full">+{order.platforms.length - 3}</span>
-            )}
+            {order.platforms?.length > 3 && <span>+{order.platforms.length - 3}</span>}
           </div>
-        )}
+          <span className="inline-flex items-center gap-1"><CalendarDays size={13} />交稿 {order.submitDate || '未设日期'}</span>
+        </div>
       </div>
     </article>
   );

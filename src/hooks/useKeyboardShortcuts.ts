@@ -11,6 +11,7 @@ interface KeyboardShortcut {
 
 export function useKeyboardShortcuts(shortcuts: KeyboardShortcut[]) {
   const handleKeyDown = useCallback((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing || document.querySelector('[aria-modal="true"]')) return;
     // 忽略在输入框中的快捷键
     const target = event.target as HTMLElement;
     if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {

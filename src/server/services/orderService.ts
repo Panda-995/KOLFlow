@@ -495,7 +495,7 @@ export const deleteOrderWithRelated = (userId: string, orderId: string) => {
 
 export const getOrdersByUserId = (userId: string, paging?: { limit?: number; offset?: number }) => {
   const clause = paging?.limit ? ' LIMIT ? OFFSET ?' : '';
-  const orders = db.prepare(`SELECT * FROM orders WHERE userId = ? ORDER BY createdAt DESC${clause}`)
+  const orders = db.prepare(`SELECT * FROM orders WHERE userId = ? ORDER BY createdAt DESC, rowid DESC${clause}`)
     .all(...(paging?.limit ? [userId, paging.limit, paging.offset ?? 0] : [userId]));
   return (orders as OrderRow[]).map(parseOrderForClient);
 };

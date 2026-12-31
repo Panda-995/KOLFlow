@@ -1,3 +1,5 @@
+import { EmptyList, ListFilters, ListFooter } from '../components/common/ListControls';
+import PageFeedback from '../components/common/PageFeedback';
 import { getOrderProducts, hasOrderProducts } from '../lib/orderProducts';
 import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { useStore, Order } from '../store/useStore';
@@ -6,7 +8,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useProgressiveList } from '../hooks/useProgressiveList';
 import { usePageLoad } from '../hooks/usePageLoad';
 import { useFormSessionGuard } from '../hooks/useFormSessionGuard';
-import { Search, Plus, Trash2, MessageSquare, Send, Upload, FileSpreadsheet, Download, FileDown, Link as LinkIcon, ExternalLink, Copy, Megaphone } from 'lucide-react';
+import { Plus, Trash2, MessageSquare, Send, Upload, FileSpreadsheet, Download, FileDown, Link as LinkIcon, ExternalLink, Copy, Megaphone } from 'lucide-react';
 import { clsx } from 'clsx';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -15,11 +17,10 @@ import OrderCard from '../components/orders/OrderCard';
 // 模板面板组件级懒加载：仅进入商单页时下载该组件代码
 const OrderTemplatesPanel = lazy(() => import('../components/orders/OrderTemplatesPanel'));
 import OrderFormModal, { type OrderFormPayload } from './orders/OrderFormModal';
-import Select from '../components/common/Select';
 import { sumMoney } from '../lib/money';
 import { ORDER_STATUS_MAP, ORDER_TYPE_MAP, getPlatformIcon } from '../constants/orders';
 import { authFetch } from '../lib/api';
-import { ALL_MONTHS, ALL_YEARS, formatLocalDate, getAvailableYears, matchesYearMonth, monthOptions, parseDatabaseDate } from '../lib/dateFilter';
+import { ALL_MONTHS, ALL_YEARS, formatLocalDate, getAvailableYears, matchesYearMonth, parseDatabaseDate } from '../lib/dateFilter';
 import { csvCell } from '../lib/csv';
 
 
@@ -184,7 +185,7 @@ export default function Orders() {
   }, [orders]);
 
   const filteredOrders = useMemo(() => {
-    const searchLower = searchTerm.toLowerCase();
+    const searchLower = searchTerm.trim().toLowerCase();
     return orders.filter(order => {
       const matchesSearch = order.title.toLowerCase().includes(searchLower) ||
         (order.brandName?.toLowerCase() || '').includes(searchLower) ||
@@ -421,12 +422,13 @@ export default function Orders() {
   const ordersView = useProgressiveList(filteredOrders, undefined, `${searchTerm}|${statusFilter}|${brandFilter}|${yearFilter}|${monthFilter}`);
 
 
-  if (loadState === 'loading') return <div key="loading" role="status" className="card-pixel p-6"><h1 className="text-lg font-bold mb-3">商单管理</h1>正在加载商单…</div>;
-  if (loadState === 'error') return <div key="error" role="alert" className="card-pixel p-6"><h1 className="text-lg font-bold mb-3">商单管理</h1>商单数据加载失败，请检查连接后重试。<button type="button" className="ml-3 underline" onClick={() => void retryLoad()}>重试</button></div>;
+  if (loadState !== 'ready') {
+    return <PageFeedback title="商单管理" state={loadState} loading="正在加载商单…" error="商单数据加载失败，请检查连接后重试。" onRetry={retryLoad} />;
+  }
 
   return (
     <div key="content" className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-center justify-between gap-3">
+      <div className="list-heading">
         <h1 className="text-lg font-bold text-panda-black">商单管理</h1>
         <div className="flex items-center gap-2">
           <button
@@ -441,7 +443,7 @@ export default function Orders() {
             <Upload size={14} />
             <span className="hidden sm:inline">导入</span>
           </button>
-          <button onClick={() => handleOpenModal()} className="btn-sketch flex items-center gap-1 text-sm py-1.5 px-3">
+          <button onClick={() => handleOpenModal()} className="btn-primary flex items-center gap-1 text-sm py-1.5 px-3">
             <Plus size={14} />
             <span>新建</span>
           </button>
@@ -452,73 +454,18 @@ export default function Orders() {
         <OrderTemplatesPanel />
       </Suspense>
 
-      <div className="card-sketch p-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-panda-white">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
-          <div className="relative flex-1 max-w-xs">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600" />
-            <input
-              type="text"
-              aria-label="搜索商单、品牌、平台" placeholder="搜索..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full form-control form-control-sm pl-8"
-            />
-          </div>
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 min-w-0">
-            <Select
-              value={brandFilter}
-              onChange={setBrandFilter}
-              size="sm"
-              className="col-span-2 min-w-0 sm:w-32"
-              aria-label="按品牌筛选"
-              options={[{ value: 'all', label: '全部品牌' }, ...brandOptions.map(brand => ({ value: brand, label: brand }))]}
-            />
-            <Select
-              value={yearFilter}
-              onChange={value => {
-                setYearFilter(value);
-                if (value === 'undated') setMonthFilter(ALL_MONTHS);
-              }}
-              size="sm"
-              className="min-w-0 sm:w-28"
-              aria-label="按接单年份筛选"
-              options={[{ value: ALL_YEARS, label: '全部年份' }, { value: 'undated', label: '未填日期' }, ...availableYears.map(year => ({ value: year, label: `${year}年` }))]}
-            />
-            <Select
-              disabled={yearFilter === 'undated'}
-              value={monthFilter}
-              onChange={setMonthFilter}
-              size="sm"
-              className="min-w-0 sm:w-24"
-              aria-label="按接单月份筛选"
-              options={[{ value: ALL_MONTHS, label: '全年' }, ...monthOptions.map(option => ({ value: option.value, label: option.label }))]}
-            />
-          </div>
-        </div>
-
-        <div className="segment-group gap-1 overflow-x-auto">
-          <button
-            type="button"
-            aria-pressed={statusFilter === 'all'}
-            onClick={() => setStatusFilter('all')}
-            className="segment px-2.5 py-1"
-          >
-            全部
-          </button>
-          {Object.entries(statusMap).map(([key, value]) => (
-            <button
-              key={key}
-              onClick={() => setStatusFilter(key)}
-              aria-pressed={statusFilter === key}
-              className="segment px-2.5 py-1"
-            >
-              {value.label}
-            </button>
-          ))}
-        </div>
+      <div className="card-pixel list-toolbar">
+        <ListFilters
+          search={{ label: '搜索商单、品牌、平台', value: searchTerm, onChange: setSearchTerm }}
+          brands={brandOptions} brand={brandFilter} onBrand={setBrandFilter}
+          years={availableYears} year={yearFilter} onYear={setYearFilter}
+          month={monthFilter} onMonth={setMonthFilter} dateField="接单" count={ordersView.total}
+          status={{ label: '商单状态', value: statusFilter, initial: 'all', onChange: setStatusFilter,
+            options: [{ value: 'all', label: '全部' }, ...Object.entries(statusMap).map(([value, item]) => ({ value, label: item.label }))] }}
+        />
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-4">
+      <div key={statusFilter} className="order-grid grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-4">
         {ordersView.visibleItems.map(order => (
           <OrderCard
             key={order.id}
@@ -533,25 +480,11 @@ export default function Orders() {
           />
         ))}
 
-        {ordersView.windowed && (
-            <div className="flex flex-col items-center gap-1 py-4">
-              {ordersView.hasMore && (
-                <button type="button" onClick={ordersView.loadMore} className="btn-secondary text-sm">
-                  加载更多
-                </button>
-              )}
-              <span className="text-xs text-gray-500">
-                已显示 {ordersView.visibleCount} / {ordersView.total} 条
-              </span>
-            </div>
-          )}
+        <ListFooter view={ordersView} />
         {filteredOrders.length === 0 && (
-          <div className="col-span-full py-16 flex flex-col items-center justify-center text-gray-600 card-pixel p-8">
-            <div className="w-16 h-16 border-2 border-dashed border-gray-300 rounded-full flex items-center justify-center mb-3">
-              <span className="text-2xl">📋</span>
-            </div>
-            <p className="text-sm">没有找到匹配的商单</p>
-          </div>
+          <EmptyList title={orders.length ? '没有找到匹配的商单' : '暂无商单'}>
+            {orders.length ? '请调整关键词或清除筛选' : '从新建商单或导入历史记录开始'}
+          </EmptyList>
         )}
       </div>
 

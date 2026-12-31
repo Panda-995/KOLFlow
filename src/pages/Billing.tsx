@@ -1,14 +1,17 @@
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { EmptyList, ListFilters, ListFooter } from '../components/common/ListControls';
+import PageFeedback from '../components/common/PageFeedback';
+import { useEffect, useState, useMemo } from 'react';
 import { useStore, Payment } from '../store/useStore';
-import { ArrowUpRight, ArrowDownRight, Download, CheckCircle, Clock, Edit2, Trash2, Search } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, Download, CheckCircle, Clock, Edit2, Trash2, Plus } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
+import { usePageLoad } from '../hooks/usePageLoad';
 import { useProgressiveList } from '../hooks/useProgressiveList';
 import { useFormSessionGuard } from '../hooks/useFormSessionGuard';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { clsx } from 'clsx';
 import Select from '../components/common/Select';
-import { ALL_MONTHS, ALL_YEARS, formatLocalDate, getAvailableYears, matchesYearMonth, monthOptions } from '../lib/dateFilter';
+import { ALL_MONTHS, ALL_YEARS, formatLocalDate, getAvailableYears, matchesYearMonth } from '../lib/dateFilter';
 import { csvCell } from '../lib/csv';
 import { sumMoney } from '../lib/money';
 
@@ -35,17 +38,7 @@ const isSettledPaymentInMonth = (payment: Payment, year: number, monthIndex: num
 
 export default function Billing() {
   const { payments, fetchPayments, addPayment, settlePayment, updatePayment, deletePayment } = useStore();
-  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const loadPayments = useCallback(async () => {
-    setLoadState('loading');
-    try {
-      await fetchPayments();
-      setLoadState('ready');
-    } catch {
-      setLoadState('error');
-    }
-  }, [fetchPayments]);
-  useEffect(() => { void loadPayments(); }, [loadPayments]);
+  const { state: loadState, retry: retryLoad } = usePageLoad(fetchPayments);
   const [searchParams, setSearchParams] = useSearchParams();
   const targetPayment = searchParams.get('id');
   const targetOrder = searchParams.get('orderNo');
@@ -221,7 +214,7 @@ export default function Billing() {
 
   const totalSettled = sumMoney(scopedPayments.filter(p => p.type === 'settled'), p => p.amount);
   const totalPending = sumMoney(scopedPayments.filter(p => p.type === 'pending'), p => p.amount);
-  const showMonthChange = !targetPayment && !targetOrder && yearFilter === ALL_YEARS && monthFilter === ALL_MONTHS && brandFilter === 'all' && !searchTerm.trim() && monthChange !== 0;
+  const showMonthChange = !targetPayment && !targetOrder && yearFilter === ALL_YEARS && monthFilter === ALL_MONTHS && brandFilter === 'all' && !searchTerm.trim() && lastMonthSettled > 0 && monthChange !== 0;
 
   const filteredPayments = useMemo(() => {
     if (targetPayment || targetOrder) return scopedPayments;
@@ -265,16 +258,13 @@ export default function Billing() {
   );
 
 
-  if (loadState === 'loading') {
-    return <div key="loading" role="status" className="card-pixel p-6"><h1 className="text-lg font-bold mb-3">账单管理</h1>正在加载账单…</div>;
-  }
-  if (loadState === 'error') {
-    return <div key="error" role="alert" className="card-pixel p-6"><h1 className="text-lg font-bold mb-3">账单管理</h1>账单加载失败，请检查连接后重试。<button type="button" className="ml-3 underline" onClick={() => void loadPayments()}>重试</button></div>;
+  if (loadState !== 'ready') {
+    return <PageFeedback title="账单管理" state={loadState} loading="正在加载账单…" error="账单加载失败，请检查连接后重试。" onRetry={retryLoad} />;
   }
 
   return (
     <div key="content" className="space-y-4 md:space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="list-heading">
         <h1 className="text-lg md:text-lg font-bold text-panda-black">账单管理</h1>
         {(targetPayment || targetOrder) && (
           <div role="status" className="flex flex-wrap gap-2 text-sm min-w-0 [overflow-wrap:anywhere]">
@@ -294,113 +284,56 @@ export default function Billing() {
             <Download size={14} />
             导出
           </button>
-          <button onClick={() => { invalidateFormSession(); setEditingPayment(null); setFormData({ orderNo: targetOrder || '', brand: '', amount: '', type: 'pending', dueDate: '', settledDate: '', method: '' }); setIsModalOpen(true); }} className="btn-sketch flex items-center justify-center gap-1 text-xs md:text-sm py-1.5 px-2.5 md:px-3">
-            <span>+</span> 记账
+          <button onClick={() => { invalidateFormSession(); setEditingPayment(null); setFormData({ orderNo: targetOrder || '', brand: '', amount: '', type: 'pending', dueDate: '', settledDate: '', method: '' }); setIsModalOpen(true); }} className="btn-primary flex items-center justify-center gap-1 text-xs md:text-sm py-1.5 px-2.5 md:px-3">
+            <Plus size={16} /> 记账
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] [overflow-wrap:anywhere] gap-2 md:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 [overflow-wrap:anywhere] gap-2 md:gap-4">
         <div className="card-sketch p-3 md:p-4 bg-panda-white">
-          <div className="text-gray-500 text-[10px] md:text-xs font-medium mb-0.5 md:mb-1">已结算</div>
-          <div className="text-lg md:text-2xl font-bold font-mono text-success">¥ {totalSettled.toLocaleString()}</div>
+          <div className="text-gray-500 text-xs font-medium mb-0.5 md:mb-1">已结算</div>
+          <div className="text-base xl:text-2xl font-semibold tracking-tight text-success">¥ {totalSettled.toLocaleString()}</div>
           {showMonthChange && (
-            <div className={`flex items-center gap-1 text-[10px] md:text-xs mt-0.5 md:mt-1 ${monthChange > 0 ? 'text-success' : 'text-danger'}`}>
+            <div className={`flex items-center gap-1 text-xs mt-0.5 md:mt-1 ${monthChange > 0 ? 'text-success' : 'text-danger'}`}>
               {monthChange > 0 ? <ArrowUpRight size={10} className="md:hidden" /> : <ArrowDownRight size={10} className="md:hidden" />}
               {monthChange > 0 ? <ArrowUpRight size={12} className="hidden md:block" /> : <ArrowDownRight size={12} className="hidden md:block" />}
-              <span>{monthChange > 0 ? '+' : ''}{monthChange.toFixed(1)}%</span>
+              <span>本月环比 {monthChange > 0 ? '+' : ''}{monthChange.toFixed(1)}%</span>
             </div>
           )}
         </div>
         <div className="card-sketch p-3 md:p-4 bg-panda-white">
-          <div className="text-gray-500 text-[10px] md:text-xs font-medium mb-0.5 md:mb-1">待结算</div>
-          <div className="text-lg md:text-2xl font-bold font-mono text-warning">¥ {totalPending.toLocaleString()}</div>
-          <div className="text-[10px] md:text-xs text-gray-500 mt-0.5 md:mt-1">{scopedPayments.filter(p => p.type === 'pending').length} 笔</div>
+          <div className="text-gray-500 text-xs font-medium mb-0.5 md:mb-1">待结算</div>
+          <div className="text-base xl:text-2xl font-semibold tracking-tight text-warning">¥ {totalPending.toLocaleString()}</div>
+          <div className="text-xs text-gray-500 mt-0.5 md:mt-1">{scopedPayments.filter(p => p.type === 'pending').length} 笔</div>
         </div>
-        <div className="card-sketch p-3 md:p-4 bg-panda-white">
-          <div className="text-gray-500 text-[10px] md:text-xs font-medium mb-0.5 md:mb-1">总金额</div>
-          <div className="text-lg md:text-2xl font-bold font-mono">¥ {(totalSettled + totalPending).toLocaleString()}</div>
-          <div className="text-[10px] md:text-xs text-gray-500 mt-0.5 md:mt-1">{scopedPayments.length} 笔</div>
+        <div className="card-sketch p-3 md:p-4 bg-panda-white col-span-2 lg:col-span-1 max-lg:flex max-lg:gap-3 max-lg:items-center">
+          <div className="text-gray-500 text-xs font-medium mb-0.5 md:mb-1">总金额</div>
+          <div className="text-base xl:text-2xl font-semibold tracking-tight">¥ {(totalSettled + totalPending).toLocaleString()}</div>
+          <div className="text-xs text-gray-500 mt-0.5 md:mt-1">{scopedPayments.length} 笔</div>
         </div>
       </div>
 
       <div className="card-sketch overflow-hidden bg-panda-white">
-        <div className={targetPayment || targetOrder ? 'hidden' : 'p-3 border-b-2 border-panda-black/10 flex flex-col xl:flex-row xl:items-center justify-between gap-3'}>
-          <div className="flex items-center gap-2">
-            <h2 className="font-bold text-xs md:text-sm">收支明细</h2>
-            <span className="text-[10px] md:text-xs text-gray-500" title="年份/月份筛选依据账单的创建日期；收入结算统计（本月 vs 上月）依据结算日期">按创建日期筛选</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-48">
-              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-600" />
-              <input
-                type="text"
-                placeholder="搜索品牌、商单、备注"
-                aria-label="搜索品牌、商单、备注"
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                className="w-full form-control form-control-sm pl-8"
-              />
+        {!targetPayment && !targetOrder && (
+          <div className="list-toolbar border-b border-border">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold text-sm">收支明细</h2>
+              <span className="text-xs text-gray-500">按创建日期筛选，收入按结算日期统计</span>
             </div>
-            <Select
-              value={brandFilter}
-              onChange={setBrandFilter}
-              size="sm"
-              className="w-32 flex-shrink-0"
-              aria-label="按品牌筛选"
-              options={[{ value: 'all', label: '全部品牌' }, ...brandOptions.map(brand => ({ value: brand, label: brand }))]}
+            <ListFilters
+              search={{ label: '搜索品牌、商单、备注', value: searchTerm, onChange: setSearchTerm }}
+              brands={brandOptions} brand={brandFilter} onBrand={setBrandFilter}
+              years={availableYears} year={yearFilter} onYear={setYearFilter}
+              month={monthFilter} onMonth={setMonthFilter} dateField="创建" count={paymentsView.total}
+              status={{ label: '结算状态', value: filterType, initial: 'all', onChange: setFilterType,
+                options: [{ value: 'all', label: '全部' }, { value: 'settled', label: '已结算' }, { value: 'pending', label: '待结算' }] }}
             />
-            <Select
-              value={yearFilter}
-              onChange={setYearFilter}
-              size="sm"
-              className="w-28 flex-shrink-0"
-              aria-label="按创建年份筛选"
-              options={[{ value: ALL_YEARS, label: '全部年份' }, ...availableYears.map(year => ({ value: year, label: `${year}年` }))]}
-            />
-            <Select
-              value={monthFilter}
-              onChange={setMonthFilter}
-              size="sm"
-              className="w-24 flex-shrink-0"
-              aria-label="按创建月份筛选"
-              options={[{ value: ALL_MONTHS, label: '全年' }, ...monthOptions.map(option => ({ value: option.value, label: option.label }))]}
-            />
-            <div className="segment-group gap-0.5 md:gap-1 p-0.5 md:p-1">
-              <button
-                type="button"
-                aria-pressed={filterType === 'all'}
-                onClick={() => setFilterType('all')}
-                className="segment px-1.5 md:px-2 py-0.5 md:py-1 text-[10px] md:text-xs"
-              >
-                全部
-              </button>
-              <button
-                type="button"
-                aria-pressed={filterType === 'settled'}
-                onClick={() => setFilterType('settled')}
-                className="segment px-1.5 md:px-2 py-0.5 md:py-1 text-[10px] md:text-xs"
-              >
-                已结算
-              </button>
-              <button
-                type="button"
-                aria-pressed={filterType === 'pending'}
-                onClick={() => setFilterType('pending')}
-                className="segment px-1.5 md:px-2 py-0.5 md:py-1 text-[10px] md:text-xs"
-              >
-                待结算
-              </button>
-            </div>
           </div>
-        </div>
-        
-        <p hidden={!!(targetPayment || targetOrder)} className="px-3 py-2 text-[10px] md:text-xs text-gray-500 border-b border-panda-black/5">
-          提示：列表按账单创建日期筛选；"已结算"收款统计按结算日期计算。8 月创建、9 月结算的账单会出现在 8 月列表中，同时计入 9 月收入。
-        </p>
+        )}
 
         {/* Mobile card view */}
-        <div className="md:hidden divide-y divide-panda-black/5">
+        <div key={filterType} className="billing-results md:hidden divide-y divide-panda-black/5">
           {paymentsView.visibleItems.map(payment => (
             <div key={payment.id} className="p-3 hover:bg-panda-black/5 transition-colors">
               <div className="flex items-center justify-between mb-1.5">
@@ -413,18 +346,18 @@ export default function Billing() {
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[10px] text-gray-500">
+                <div className="flex flex-col min-w-0 gap-1 text-[11px] text-gray-500">
                   <span>{getPaymentBusinessDate(payment) || '-'}</span>
-                  {payment.orderNo && <span className="font-mono">({payment.orderNo})</span>}
+                  {payment.orderNo && <span className="truncate" title={payment.orderNo}>({payment.orderNo})</span>}
                 </div>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => handleToggleSettle(payment)}
                     disabled={settlingIds.includes(payment.id)}
-                    aria-label={payment.type === 'settled' ? '点击撤销结算' : '点击标记为已结算'}
+                    aria-label={payment.type === 'settled' ? '已结算，点击撤销结算' : '待结算，点击标记为已结算'}
                     className={clsx(
-                      "text-[10px] px-2 py-0.5 rounded-full font-bold cursor-pointer hover:opacity-80 transition-opacity disabled:opacity-50",
+                      "text-xs px-2 py-2 whitespace-nowrap rounded-lg font-medium cursor-pointer hover:opacity-80 transition-opacity disabled:opacity-50",
                       payment.type === 'settled' ? "bg-success/10 text-success" : "bg-warning/10 text-warning"
                     )}
                   >
@@ -433,14 +366,14 @@ export default function Billing() {
                   <button
                     onClick={() => handleEdit(payment)}
                     aria-label={`编辑账单 ${payment.brand}`}
-                    className="p-1 text-gray-600 hover:text-panda-black transition-colors"
+                    className="p-2.5 text-gray-600 hover:text-panda-black transition-colors"
                   >
                     <Edit2 size={12} />
                   </button>
                   <button
                     onClick={() => handleDelete(payment)}
                     aria-label={`删除账单 ${payment.brand}`}
-                    className="p-1 text-gray-600 hover:text-danger transition-colors"
+                    className="p-2.5 text-gray-600 hover:text-danger transition-colors"
                   >
                     <Trash2 size={12} />
                   </button>
@@ -449,11 +382,6 @@ export default function Billing() {
             </div>
           ))}
 
-          {filteredPayments.length === 0 && (
-            <div className="py-8 text-center text-gray-600 text-xs">
-              {payments.length === 0 ? '暂无收支明细' : '没有匹配的账单'}
-            </div>
-          )}
         </div>
 
         {/* Desktop table view */}
@@ -469,7 +397,7 @@ export default function Billing() {
                 <th className="px-4 py-3 font-medium">操作</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-panda-black/5">
+            <tbody key={filterType} className="billing-results divide-y divide-panda-black/5">
               {paymentsView.visibleItems.map(payment => (
                 <tr key={payment.id} className="hover:bg-panda-black/5 transition-colors group">
                   <td className="px-4 py-3 text-gray-600">{getPaymentBusinessDate(payment) || '-'}</td>
@@ -485,7 +413,7 @@ export default function Billing() {
                       type="button"
                       onClick={() => handleToggleSettle(payment)}
                       disabled={settlingIds.includes(payment.id)}
-                      aria-label={payment.type === 'settled' ? '点击撤销结算' : '点击标记为已结算'}
+                      aria-label={payment.type === 'settled' ? '已结算，点击撤销结算' : '待结算，点击标记为已结算'}
                       className={clsx(
                         "status-badge flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity disabled:opacity-50",
                         payment.type === 'settled' ? 'status-settled' : 'status-pending'
@@ -519,32 +447,12 @@ export default function Billing() {
                   </td>
                 </tr>
               ))}
-              {filteredPayments.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-gray-600">
-                    <div className="w-12 h-12 border-2 border-dashed border-gray-300 rounded-full flex items-center justify-center mx-auto mb-2">
-                      <span className="text-lg">📋</span>
-                    </div>
-                    {payments.length === 0 ? '暂无收支明细' : '没有匹配的账单'}
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>
+        {filteredPayments.length === 0 && <EmptyList title={payments.length ? '没有匹配的账单' : '暂无收支明细'} />}
       </div>
-        {paymentsView.windowed && (
-            <div className="flex flex-col items-center gap-1 py-4">
-              {paymentsView.hasMore && (
-                <button type="button" onClick={paymentsView.loadMore} className="btn-secondary text-sm">
-                  加载更多
-                </button>
-              )}
-              <span className="text-xs text-gray-500">
-                已显示 {paymentsView.visibleCount} / {paymentsView.total} 条
-              </span>
-            </div>
-          )}
+      <ListFooter view={paymentsView} />
 
 
       <Modal isOpen={isModalOpen} onClose={() => { invalidateFormSession(); setIsModalOpen(false); setEditingPayment(null); }} title={editingPayment ? "编辑账单" : "记录账单"}>

@@ -2796,6 +2796,16 @@ test('仪表盘近期待办按截止日期排序并排除已完成事项', async
   assert.ok(data.recentTodos.every(todo => todo.content !== '已完成' && todo.content !== '别人的待办'));
 });
 
+test('同一秒录入多笔商单时，最近商单按写入顺序倒排', async () => {
+  const insert = db.prepare("INSERT INTO orders (id, userId, orderNo, title, type, status, createdAt) VALUES (?, ?, ?, ?, 'paid', 'in_progress', ?)");
+  for (let i = 0; i < 6; i++) {
+    insert.run(uuidv4(), primaryUserId, 'ROW-' + i, '商单' + i, '2026-09-04 09:00:00');
+  }
+  const response = await internalRequest('/dashboard?year=2026&month=9');
+  const data = await response.json() as { recentOrders: Array<{ title: string }> };
+  assert.deepEqual(data.recentOrders.map(order => order.title), ['商单5', '商单4', '商单3', '商单2', '商单1']);
+});
+
 test('仪表盘按账号汇总，近期列表有上限且提醒只返回到期记录', async () => {
   for (let index = 0; index < 8; index++) {
     const response = await internalRequest('/orders', {

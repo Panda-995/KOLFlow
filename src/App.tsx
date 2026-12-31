@@ -50,7 +50,9 @@ const readErrorMessage = async (response: Response): Promise<string> => {
 };
 
 export default function App() {
-  const { isAuthenticated, logout, setAuthenticated } = useStore();
+  const isAuthenticated = useStore(state => state.isAuthenticated);
+  const logout = useStore(state => state.logout);
+  const setAuthenticated = useStore(state => state.setAuthenticated);
   const [sessionExpired, setSessionExpired] = useState(false);
   useEffect(() => {
     const checkSession = () => {

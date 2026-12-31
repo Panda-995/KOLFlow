@@ -150,12 +150,12 @@ export default function OrderTemplatesPanel() {
       <section className="card-sketch bg-panda-white p-3 md:p-4" aria-labelledby="order-template-heading">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-9 h-9 rounded-xl bg-panda-yellow/25 flex items-center justify-center flex-shrink-0">
+            <span className="w-9 h-9 rounded-xl bg-bg-secondary flex items-center justify-center flex-shrink-0">
               <Layers3 size={18} aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <h2 id="order-template-heading" className="text-sm font-bold text-panda-black">商单模板</h2>
-              <p className="text-xs text-gray-500 truncate">保存常用合作信息，一键创建重复商单</p>
+              <p className="text-xs text-gray-500 hidden sm:block">复用常用合作信息，快速创建商单</p>
             </div>
           </div>
           <button
@@ -168,15 +168,7 @@ export default function OrderTemplatesPanel() {
           </button>
         </div>
 
-        {orderTemplates.length === 0 ? (
-          <button
-            type="button"
-            onClick={() => openEditor()}
-            className="mt-3 w-full min-h-16 border-2 border-dashed border-gray-200 rounded-xl text-xs text-gray-500 hover:border-panda-black/30 hover:bg-panda-black/5 transition-colors"
-          >
-            暂无模板，点击创建第一个常用商单模板
-          </button>
-        ) : (
+        {orderTemplates.length > 0 && (
           <div className="mt-3 flex gap-3 overflow-x-auto pb-1 snap-x" aria-label="商单模板列表">
             {orderTemplates.map(template => {
               const type = ORDER_TYPE_MAP[template.type];

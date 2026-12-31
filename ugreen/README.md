@@ -1,6 +1,6 @@
 # KOLFlow 绿联 UGOS Pro 应用包
 
-此目录保存 KOLFlow 的绿联 UGOS Pro 打包配置，支持 `amd64` 与 `arm64`。应用包基于项目公开的多架构 Docker 镜像制作，应用 ID 保持为 `com.panda.kolflow`，当前版本为 `1.4.10`（构建号 `0019`）。
+此目录保存 KOLFlow 的绿联 UGOS Pro 打包配置，支持 `amd64` 与 `arm64`。应用包基于项目公开的多架构 Docker 镜像制作，应用 ID 保持为 `com.panda.kolflow`，当前版本为 `1.4.11`（构建号 `0020`）。
 
 ## 应用信息
 
@@ -35,6 +35,12 @@ To change folders, export a full backup, stop the app, copy the entire existing 
 
 The Compose source contains Go template directives in YAML comments for UGOS Pro packaging. Use the UPK for this installation flow; for plain Docker deployments, use the repository's normal Compose file and set its host-side bind path. Never let the Docker Compose deployment and the UGOS Pro App Center installation read and write the same database folder at the same time.
 
+## v1.4.11 更新说明
+
+工作台新增快捷搜索，数据统计支持单月每日趋势和平台联动。统一列表筛选、分页和弹窗交互，优化长待办列表与日历性能。
+
+UGOS Pro 版本为 1.4.11.0020。升级前请导出完整 JSON 备份，升级时沿用原数据目录。
+
 ## v1.4.10 更新说明
 
 切换账号后阻止旧标签页提交，避免重复建单。商单回退时保留手工账单和带图资产，分期收款可核对差额。修复备份金额、CSV 多产品回导、推广费统计和待办提醒，改善手机日历及平板显示。
@@ -59,10 +65,10 @@ KOLFlow 保留 UGOS Pro 的 HTTP 与 HTTPS 访问方式。`1.3.0.0007` 起，HTT
 
 ## 构建方式
 
-在 GitHub Actions 中手动运行 `Build UGOS Pro UPK` 工作流。工作流会分别拉取 `1.4.10-amd64`、`1.4.10-arm64` 不可变镜像，使用绿联官方 `ugcli` 校验项目并生成两个 UPK 安装包，同时生成 `SHA256SUMS-UPK`。
+在 GitHub Actions 中手动运行 `Build UGOS Pro UPK` 工作流。工作流会分别拉取 `1.4.11-amd64`、`1.4.11-arm64` 不可变镜像，使用绿联官方 `ugcli` 校验项目并生成两个 UPK 安装包，同时生成 `SHA256SUMS-UPK`。
 
 本地生成的镜像归档和 UPK 文件属于构建产物，不提交到 Git 仓库。
 
 ## 详情素材
 
-PC 详情图（1854×1236）和移动端详情图（1125×2436）各三张，原图位于 `public/store-listing/`，随应用镜像进入 UPK。商店提交素材另见 Release 中的 `KOLFlow-v1.4.10-ugreen-store-assets.zip`。Docker UPK 的 `rootfs_common` 仅保留规范允许的图标和 Compose 文件。
+PC 详情图（1854×1236）和移动端详情图（1125×2436）各三张，原图位于 `public/store-listing/`，随应用镜像进入 UPK。商店提交素材另见 Release 中的 `KOLFlow-v1.4.11-ugreen-store-assets.zip`。Docker UPK 的 `rootfs_common` 仅保留规范允许的图标和 Compose 文件。

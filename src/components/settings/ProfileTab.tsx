@@ -49,7 +49,7 @@ export function ProfileTab({ formData, setFormData, fileInputRef, handleAvatarCh
               value={formData.email}
               readOnly
               aria-readonly="true"
-              className="w-full form-control opacity-60 cursor-not-allowed"
+              className="w-full form-control bg-gray-50 text-gray-600 cursor-not-allowed"
             />
             <p className="text-xs text-gray-500">登录邮箱请在“账号安全”中修改。</p>
           </div>

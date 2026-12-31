@@ -1,3 +1,4 @@
+import Horizon from '../components/Horizon';
 import { useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { Server } from 'lucide-react';
@@ -161,225 +162,214 @@ export default function Login() {
   };
 
   if (isCheckingUsers) {
-    return (
-      <div className="min-h-screen flex items-center justify-center relative overflow-hidden">
-        <div 
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{ backgroundImage: 'url(/login-bg.webp)' }
-        }
-        />
-        <div className="absolute inset-0 bg-gradient-to-br from-black/40 via-black/20 to-transparent" />
-        <div className="relative z-10 text-white/80">正在检查系统状态...</div>
-      </div>
-    );
+    return <div role="status" className="sign-in text-sm text-gray-600">正在检查系统状态...</div>;
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
-      <div 
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: 'url(/login-bg.webp)' }}
-      />
-      <div className="absolute inset-0 bg-gradient-to-br from-black/40 via-black/20 to-transparent" />
-      
-      <div className="w-full max-w-md p-8 animate-in fade-in slide-in-from-bottom-4 duration-500 relative z-10 bg-panda-white border-2 border-panda-black rounded-2xl shadow-[6px_6px_0_0_var(--shadow-hard)]">
-        <div className="text-center mb-8">
-          <img src="/app-icon.png" alt="KOLFlow" width={56} height={56} className="mx-auto mb-3 rounded-xl" />
-          <h1 className="text-3xl font-bold text-panda-black mb-2 tracking-tight">
-            <span className="text-panda-black">KOL</span>
-            <span className="text-gray-500">Flow</span>
-          </h1>
-          <p className="text-gray-500 text-sm">
-            达人商单流 · 轻松管理每一笔合作
-          </p>
-          <p className="text-gray-600 text-xs mt-1">
-            {mode === 'login' ? '请输入您的账号信息登录' : '请填写信息完成注册'}
-          </p>
-        </div>
-
-        {/* 模式切换 */}
-        <div className="segment-group w-full mb-6" role="tablist" aria-label="登录或注册">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'login'}
-            onClick={() => switchMode('login')}
-            className="segment flex-1 py-2.5 text-sm"
-          >
-            登录
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'register'}
-            onClick={() => switchMode('register')}
-            className="segment flex-1 py-2.5 text-sm"
-          >
-            注册
-          </button>
-        </div>
-
-        {error && (
-          <div
-            role="alert"
-            aria-live="assertive"
-            className="bg-danger/10 text-danger text-sm p-3 rounded-xl mb-6 text-center border border-danger/20"
-          >
-            {error}
+    <div className="sign-in">
+      <div className="sign-in-box">
+        <div className="sign-in-art"><Horizon /></div>
+        <div className="sign-in-form">
+          <div className="mb-7">
+            <div className="flex items-center gap-2">
+              <img src="/app-icon.png" alt="KOLFlow" width={44} height={44} className="-ml-2" />
+              <h1 className="text-3xl font-bold tracking-tight">KOLFlow</h1>
+            </div>
+            <p className="text-gray-500 mt-2 text-sm">达人商单流 · 轻松管理每一笔合作</p>
           </div>
-        )}
-
-        {notice && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="bg-success/10 text-success text-sm p-3 rounded-xl mb-6 text-center border border-success/20"
-          >
-            {notice}
+          {/* 模式切换 */}
+          <div className="segment-group sliding-tabs w-full mb-6" role="tablist" aria-label="登录或注册"
+            onKeyDown={event => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+              event.preventDefault();
+              const login = event.key === 'Home' || (event.key !== 'End' && mode === 'register');
+              switchMode(login ? 'login' : 'register');
+              event.currentTarget.querySelectorAll('button')[login ? 0 : 1].focus();
+            }}>
+            <button
+              type="button"
+              role="tab"
+              tabIndex={mode === 'login' ? 0 : -1}
+              aria-selected={mode === 'login'}
+              onClick={() => switchMode('login')}
+              className="segment flex-1 py-2.5 text-sm"
+            >
+              登录
+            </button>
+            <button
+              type="button"
+              role="tab"
+              tabIndex={mode === 'register' ? 0 : -1}
+              aria-selected={mode === 'register'}
+              onClick={() => switchMode('register')}
+              className="segment flex-1 py-2.5 text-sm"
+            >
+              注册
+            </button>
           </div>
-        )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {showServerUrlField && (
-            <div>
-              <label htmlFor="server-url" className="block text-sm font-medium text-gray-700 mb-1.5">服务端地址</label>
-              <div className="relative">
-                <Server size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600" />
-                <input
-                  id="server-url"
-                  type="text"
-                  value={serverUrl}
-                  onChange={e => setServerUrl(e.target.value)}
-                  onBlur={() => {
-                    if (serverUrl.trim()) void checkUsers(serverUrl);
-                  }}
-                  className="w-full form-control pl-9"
-                  placeholder="https://kolflow.example.com"
-                />
+          {error && (
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="bg-danger/10 text-danger text-sm p-3 rounded-xl mb-6 text-center border border-danger/20"
+            >
+              {error}
+            </div>
+          )}
+
+          {notice && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="bg-success/10 text-success text-sm p-3 rounded-xl mb-6 text-center border border-success/20"
+            >
+              {notice}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {showServerUrlField && (
+              <div>
+                <label htmlFor="server-url" className="block text-sm font-medium text-gray-700 mb-1.5">服务端地址</label>
+                <div className="relative">
+                  <Server size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600" />
+                  <input
+                    id="server-url"
+                    type="text"
+                    value={serverUrl}
+                    onChange={e => setServerUrl(e.target.value)}
+                    onBlur={() => {
+                      if (serverUrl.trim()) void checkUsers(serverUrl);
+                    }}
+                    className="w-full form-control pl-9"
+                    placeholder="https://kolflow.example.com"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleTestServer}
+                  disabled={isTestingServer}
+                  className="mt-2 w-full px-3 py-2 bg-gray-100 hover:bg-panda-black/15 disabled:opacity-50 rounded-xl text-sm font-medium text-gray-700 transition-colors"
+                >
+                  {isTestingServer ? '正在测试连接...' : '测试服务端连接'}
+                </button>
+                <p className="text-xs text-gray-500 mt-1">
+                  请填写完整的服务地址。为保护账号信息，建议使用带有效证书的 HTTPS 地址。
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={handleTestServer}
-                disabled={isTestingServer}
-                className="mt-2 w-full px-3 py-2 bg-gray-100 hover:bg-panda-black/15 disabled:opacity-50 rounded-xl text-sm font-medium text-gray-700 transition-colors"
-              >
-                {isTestingServer ? '正在测试连接...' : '测试服务端连接'}
-              </button>
-              <p className="text-xs text-gray-500 mt-1">
-                请填写完整的服务地址。为保护账号信息，建议使用带有效证书的 HTTPS 地址。
+            )}
+
+            <div>
+              <label htmlFor="login-email" className="block text-sm font-medium text-gray-700 mb-1.5">账号邮箱</label>
+              <input
+                id="login-email"
+                required
+                type="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                className="w-full form-control"
+                placeholder="your@email.com"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="login-password" className="block text-sm font-medium text-gray-700 mb-1.5">密码</label>
+              <input
+                id="login-password"
+                required
+                type="password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                className="w-full form-control"
+                placeholder="请输入密码"
+              />
+            </div>
+
+            {mode === 'register' && (
+              <div>
+                <label htmlFor="invite-code" className="block text-sm font-medium text-gray-700 mb-1.5">邀请码</label>
+                <input
+                  id="invite-code"
+                  type="text"
+                  value={inviteCode}
+                  onChange={e => setInviteCode(e.target.value)}
+                  className="w-full form-control"
+                  placeholder="请输入邀请码（必填）"
+                />
+                <p className="text-xs text-gray-500 mt-1">注册需要邀请码，请联系管理员获取</p>
+              </div>
+            )}
+
+            <div className="flex items-start gap-3">
+              <input
+                id="privacy-consent"
+                name="privacyConsent"
+                type="checkbox"
+                checked={hasAcceptedPrivacy}
+                onChange={e => {
+                  setHasAcceptedPrivacy(e.target.checked);
+                  if (e.target.checked && error === '请先阅读并同意《隐私政策》') {
+                    setError('');
+                  }
+                }}
+                aria-describedby="privacy-consent-description"
+                className="h-6 w-6 shrink-0 cursor-pointer rounded border-gray-300 accent-panda-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panda-black focus-visible:ring-offset-2"
+              />
+              <p id="privacy-consent-description" className="text-xs leading-5 text-gray-600">
+                <label htmlFor="privacy-consent" className="cursor-pointer">
+                  我已阅读并同意
+                </label>
+                <a
+                  href="/privacy-policy.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="阅读 KOLFlow 隐私政策（在新窗口打开）"
+                  className="inline-block leading-6 mx-1 font-medium text-panda-black underline underline-offset-2 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panda-black focus-visible:ring-offset-2"
+                >
+                  《隐私政策》
+                </a>
+                ，了解个人信息的收集、使用与保护方式。
               </p>
             </div>
-          )}
 
-          <div>
-            <label htmlFor="login-email" className="block text-sm font-medium text-gray-700 mb-1.5">账号邮箱</label>
-            <input
-              id="login-email"
-              required
-              type="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              className="w-full form-control"
-              placeholder="your@email.com"
-            />
+            <button
+              type="submit"
+              disabled={isLoading || !hasAcceptedPrivacy}
+              className="w-full bg-panda-black text-panda-white py-3 mt-2 rounded-xl font-medium hover:bg-primary-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panda-black focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isLoading
+                ? (mode === 'login' ? '登录中...' : '注册中...')
+                : (mode === 'login' ? '登录' : '注册')
+              }
+            </button>
+          </form>
+
+          <div className="mt-6 text-center text-sm text-gray-500">
+            {mode === 'login' ? (
+              <p>
+                还没有账号？
+                <button
+                  type="button"
+                  onClick={() => switchMode('register')}
+                  className="text-panda-black hover:underline ml-1 font-medium min-h-8"
+                >
+                  立即注册
+                </button>
+              </p>
+            ) : (
+              <p>
+                已有账号？
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  className="text-panda-black hover:underline ml-1 font-medium min-h-8"
+                >
+                  立即登录
+                </button>
+              </p>
+            )}
           </div>
-
-          <div>
-            <label htmlFor="login-password" className="block text-sm font-medium text-gray-700 mb-1.5">密码</label>
-            <input
-              id="login-password"
-              required
-              type="password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              className="w-full form-control"
-              placeholder="请输入密码"
-            />
-          </div>
-
-          {mode === 'register' && (
-            <div>
-              <label htmlFor="invite-code" className="block text-sm font-medium text-gray-700 mb-1.5">邀请码</label>
-              <input
-                id="invite-code"
-                type="text"
-                value={inviteCode}
-                onChange={e => setInviteCode(e.target.value)}
-                className="w-full form-control"
-                placeholder="请输入邀请码（必填）"
-              />
-              <p className="text-xs text-gray-500 mt-1">注册需要邀请码，请联系管理员获取</p>
-            </div>
-          )}
-
-          <div className="flex items-start gap-3">
-            <input
-              id="privacy-consent"
-              name="privacyConsent"
-              type="checkbox"
-              checked={hasAcceptedPrivacy}
-              onChange={e => {
-                setHasAcceptedPrivacy(e.target.checked);
-                if (e.target.checked && error === '请先阅读并同意《隐私政策》') {
-                  setError('');
-                }
-              }}
-              aria-describedby="privacy-consent-description"
-              className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-gray-300 accent-panda-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panda-black focus-visible:ring-offset-2"
-            />
-            <p id="privacy-consent-description" className="text-xs leading-5 text-gray-600">
-              <label htmlFor="privacy-consent" className="cursor-pointer">
-                我已阅读并同意
-              </label>
-              <a
-                href="/privacy-policy.html"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="阅读 KOLFlow 隐私政策（在新窗口打开）"
-                className="mx-1 font-medium text-panda-black underline underline-offset-2 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panda-black focus-visible:ring-offset-2"
-              >
-                《隐私政策》
-              </a>
-              ，了解个人信息的收集、使用与保护方式。
-            </p>
-          </div>
-
-          <button
-            type="submit"
-            disabled={isLoading || !hasAcceptedPrivacy}
-            className="w-full bg-panda-black text-panda-white py-3 mt-2 rounded-xl font-medium hover:bg-primary-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panda-black focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isLoading
-              ? (mode === 'login' ? '登录中...' : '注册中...')
-              : (mode === 'login' ? '登录' : '注册')
-            }
-          </button>
-        </form>
-
-        <div className="mt-6 text-center text-sm text-gray-500">
-          {mode === 'login' ? (
-            <p>
-              还没有账号？
-              <button
-                type="button"
-                onClick={() => switchMode('register')}
-                className="text-panda-black hover:underline ml-1 font-medium"
-              >
-                立即注册
-              </button>
-            </p>
-          ) : (
-            <p>
-              已有账号？
-              <button
-                type="button"
-                onClick={() => switchMode('login')}
-                className="text-panda-black hover:underline ml-1 font-medium"
-              >
-                立即登录
-              </button>
-            </p>
-          )}
         </div>
       </div>
     </div>

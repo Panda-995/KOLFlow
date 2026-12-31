@@ -1,13 +1,16 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { EmptyList, ListFilters, ListFooter } from '../components/common/ListControls';
+import PageFeedback from '../components/common/PageFeedback';
+import { usePageLoad } from '../hooks/usePageLoad';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useStore, Asset } from '../store/useStore';
-import { Search, Trash2, Upload, Pencil, X, Check, Package, Plus } from 'lucide-react';
+import { Trash2, Upload, Pencil, X, Check, Plus } from 'lucide-react';
 import { clsx } from 'clsx';
 import Select from '../components/common/Select';
 import { sumMoney } from '../lib/money';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useToast } from '../components/Toast';
-import { ALL_MONTHS, ALL_YEARS, getAvailableYears, matchesYearMonth, monthOptions } from '../lib/dateFilter';
+import { ALL_MONTHS, ALL_YEARS, getAvailableYears, matchesYearMonth } from '../lib/dateFilter';
 import { getAssetImages, MAX_ASSET_IMAGES, validateAssetImages } from '../lib/assetImages';
 import { getSessionEpoch, isSessionCurrent } from '../store/cache';
 import { useFormSessionGuard } from '../hooks/useFormSessionGuard';
@@ -173,7 +176,7 @@ function AssetThumbnail({ asset, onClick }: { asset: Asset; onClick: () => void 
       ) : (
         <div className="flex flex-col items-center text-gray-600">
           <Upload size={16} />
-          <span className="text-[9px] mt-0.5">上传图片</span>
+          <span className="text-[10px] mt-0.5">上传资产图片</span>
         </div>
       )}
     </div>
@@ -213,26 +216,10 @@ export default function Assets() {
   const [savingEdit, setSavingEdit] = useState(false);
   const imageSession = useFormSessionGuard();
   const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; asset: Asset | null }>({ isOpen: false, asset: null });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        await Promise.all([fetchAssets(), fetchBrands()]);
-      } catch (e) {
-        if (!cancelled) setError('加载资产数据失败，请刷新重试');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    load();
-    return () => { cancelled = true; };
-  }, [fetchAssets, fetchBrands]);
+  const { state: loadState, retry: retryLoad } = usePageLoad(useCallback(
+    () => Promise.all([fetchAssets(), fetchBrands()]), [fetchAssets, fetchBrands],
+  ));
 
   const availableYears = useMemo(() => getAvailableYears(assets.map(asset => getAssetFilterDate(asset))), [assets]);
   const brandOptions = useMemo(() => {
@@ -437,9 +424,13 @@ export default function Assets() {
   );
 
 
+  if (loadState !== 'ready') {
+    return <PageFeedback title="资产库" state={loadState} loading="正在加载资产数据…" error="加载资产数据失败，请刷新重试" onRetry={retryLoad} />;
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 animate-in">
+      <div className="list-heading">
         <div>
           <h1 className="text-xl font-bold text-panda-black">资产库</h1>
           <p className="text-xs text-gray-500 mt-0.5">管理合作获得的产品资产</p>
@@ -451,7 +442,7 @@ export default function Assets() {
           </div>
           <button
             onClick={openCreateModal}
-            className="btn-sketch flex items-center gap-1 text-sm py-1.5 px-3"
+            className="btn-primary"
           >
             <Plus size={14} />
             新建资产
@@ -459,80 +450,25 @@ export default function Assets() {
         </div>
       </div>
 
-      <div className="card-sketch p-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-panda-white">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
-          <div className="relative flex-1 max-w-xs">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600" />
-            <input
-              type="text"
-              aria-label="搜索资产" placeholder="搜索产品名称、品牌、商单号"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full form-control form-control-sm pl-8"
-            />
-          </div>
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 min-w-0">
-            <Select
-              value={brandFilter}
-              onChange={setBrandFilter}
-              size="sm"
-              className="col-span-2 min-w-0 sm:w-32"
-              aria-label="按品牌筛选"
-              options={[{ value: 'all', label: '全部品牌' }, ...brandOptions.map(brand => ({ value: brand, label: brand }))]}
-            />
-            <Select
-              value={yearFilter}
-              onChange={setYearFilter}
-              size="sm"
-              className="min-w-0 sm:w-28"
-              aria-label="按资产创建年份筛选"
-              options={[{ value: ALL_YEARS, label: '全部年份' }, ...availableYears.map(year => ({ value: year, label: `${year}年` }))]}
-            />
-            <Select
-              value={monthFilter}
-              onChange={setMonthFilter}
-              size="sm"
-              className="min-w-0 sm:w-24"
-              aria-label="按资产创建月份筛选"
-              options={[{ value: ALL_MONTHS, label: '全年' }, ...monthOptions.map(option => ({ value: option.value, label: option.label }))]}
-            />
-          </div>
-        </div>
-        <span className="text-xs text-gray-500">{filteredAssets.length} 件资产</span>
+      <div className="card-pixel list-toolbar">
+        <ListFilters
+          search={{ label: '搜索资产', placeholder: '搜索产品、品牌、商单号', value: searchTerm, onChange: setSearchTerm }}
+          brands={brandOptions} brand={brandFilter} onBrand={setBrandFilter}
+          years={availableYears} year={yearFilter} onYear={setYearFilter}
+          month={monthFilter} onMonth={setMonthFilter} dateField="资产创建" count={assetsView.total}
+        />
       </div>
 
-      {loading ? (
-        <div className="py-16 flex flex-col items-center justify-center text-gray-600">
-          <div className="w-8 h-8 border-2 border-gray-300 border-t-panda-black rounded-full animate-spin mb-3" />
-          <p className="text-sm">正在加载资产数据...</p>
-        </div>
-      ) : error ? (
-        <div className="py-16 flex flex-col items-center justify-center text-gray-600 card-pixel p-8">
-          <div className="w-16 h-16 border-2 border-red-200 rounded-full flex items-center justify-center mb-3 bg-red-50">
-            <Package size={28} className="text-red-400" />
-          </div>
-          <p className="text-sm text-red-500">{error}</p>
-          <button
-            onClick={() => { setLoading(true); setError(null); Promise.all([fetchAssets(), fetchBrands()]).then(() => setLoading(false)).catch(() => { setError('加载资产数据失败，请刷新重试'); setLoading(false); }); }}
-            className="mt-3 text-xs text-panda-black underline hover:no-underline"
-          >
-            点击重试
-          </button>
-        </div>
-      ) : filteredAssets.length === 0 ? (
-        <div className="py-16 flex flex-col items-center justify-center text-gray-600 card-pixel p-8">
-          <div className="w-16 h-16 border-2 border-dashed border-gray-300 rounded-full flex items-center justify-center mb-3">
-            <Package size={28} />
-          </div>
-          <p className="text-sm">暂无资产</p>
-          <p className="text-xs mt-1">完成置换商单会自动添加，也可以手动新建资产</p>
-        </div>
+      {filteredAssets.length === 0 ? (
+        <EmptyList title={assets.length ? '没有匹配的资产' : '暂无资产'}>
+          {assets.length ? '请调整关键词或清除筛选' : '完成置换商单会自动添加，也可以手动新建资产'}
+        </EmptyList>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {assetsView.visibleItems.map(asset => (
             <div
               key={asset.id}
-              className="card-pixel p-4 bg-panda-white rounded-2xl border-2 border-gray-100 hover:border-panda-black/20 transition-all duration-300"
+              className="card-pixel p-4 hover:border-panda-black/20 transition-colors"
             >
               <div className="flex items-start gap-3">
                 {isEcard(asset) ? (
@@ -579,8 +515,8 @@ export default function Assets() {
                         />
                       )}
                       <div className="flex gap-1">
-                        <button aria-label="保存资产" disabled={savingEdit} onClick={handleSaveEdit} className="p-1 text-success hover:bg-green-50 rounded"><Check size={14} /></button>
-                        <button aria-label="取消编辑" onClick={() => { editSession.invalidateFormSession(); setEditingAsset(null); }} className="p-1 text-gray-600 hover:bg-panda-black/5 rounded"><X size={14} /></button>
+                        <button aria-label="保存资产" disabled={savingEdit} onClick={handleSaveEdit} title="保存资产" className="size-9 inline-grid place-items-center rounded-lg text-success bg-success/10 hover:bg-success/15"><Check size={17} /></button>
+                        <button aria-label="取消编辑" onClick={() => { editSession.invalidateFormSession(); setEditingAsset(null); }} title="取消编辑" className="size-9 inline-grid place-items-center rounded-lg bg-bg-secondary text-gray-600 hover:bg-panda-black/10"><X size={17} /></button>
                       </div>
                     </div>
                   ) : (
@@ -625,18 +561,7 @@ export default function Assets() {
             </div>
           ))}
 
-          {assetsView.windowed && (
-              <div className="flex flex-col items-center gap-1 py-4">
-                {assetsView.hasMore && (
-                  <button type="button" onClick={assetsView.loadMore} className="btn-secondary text-sm">
-                    加载更多
-                  </button>
-                )}
-                <span className="text-xs text-gray-500">
-                  已显示 {assetsView.visibleCount} / {assetsView.total} 条
-                </span>
-              </div>
-            )}
+          <ListFooter view={assetsView} />
         </div>
       )}
 

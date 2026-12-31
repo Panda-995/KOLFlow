@@ -10,7 +10,7 @@ import { useWebdavAutoSync } from '../hooks/useWebdavAutoSync';
 export default function Layout() {
   useWebdavAutoSync();
   // 业务列表由对应页面按需加载，首屏只取设置和仪表盘汇总。
-  const { fetchSettings } = useStore();
+  const fetchSettings = useStore(state => state.fetchSettings);
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   useEffect(() => {
@@ -48,17 +48,10 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen flex relative">
-      {/* Background Image */}
-      <div
-        className="fixed inset-0 bg-cover bg-center bg-no-repeat -z-10"
-        style={{ backgroundImage: 'url(/kolflow_dashboard_bg_v4.webp)' }}
-      />
-      <div className="fixed inset-0 bg-panda-white/80 -z-10" />
-      
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/45 z-30 md:hidden"
+          className="fixed inset-0 bg-black/35 animate-in fade-in z-30 md:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -71,9 +64,9 @@ export default function Layout() {
       />
 
       <div inert={sidebarOpen} className={clsx(
-        "flex-1 min-w-0 flex flex-col min-h-screen transition-[margin] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]",
+        "flex-1 min-w-0 flex flex-col min-h-screen transition-[margin] duration-200",
         "ml-0",
-        sidebarCollapsed ? "md:ml-[72px]" : "md:ml-[240px]"
+        sidebarCollapsed ? "md:ml-[72px]" : "md:ml-[220px]"
       )}>
         <Header onMenuClick={() => setSidebarOpen(true)} />
         {initialLoadError && (
@@ -88,7 +81,7 @@ export default function Layout() {
             </button>
           </div>
         )}
-        <main className="flex-1 min-w-0 p-3 md:p-8 overflow-auto safe-area-top">
+        <main className="flex-1 min-w-0 w-full max-w-[1640px] mx-auto p-4 md:p-5 xl:p-8 overflow-auto">
           {/* 路由级懒加载：切页时仅替换内容区，保留侧栏/头部/背景 */}
           <Suspense fallback={<PageLoading />}>
             <Outlet />

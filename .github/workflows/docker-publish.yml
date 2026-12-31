@@ -11,7 +11,7 @@ on:
         default: ""
 
 env:
-  APP_VERSION: 1.4.10
+  APP_VERSION: 1.4.11
   GHCR_IMAGE: ghcr.io/panda-995/kolflow
   DOCKERHUB_IMAGE: panda995/kolflow
   HAS_DOCKERHUB: ${{ secrets.DOCKER_HUB_USERNAME != '' && secrets.DOCKER_HUB_TOKEN != '' }}
@@ -129,6 +129,7 @@ jobs:
         run: |
           bash scripts/verify-container-storage.sh "${GHCR_IMAGE}:1.4.8-${{ matrix.suffix }}" "${GHCR_IMAGE}:${APP_VERSION}-${{ matrix.suffix }}"
           bash scripts/verify-container-storage.sh "${GHCR_IMAGE}:1.4.9-${{ matrix.suffix }}" "${GHCR_IMAGE}:${APP_VERSION}-${{ matrix.suffix }}"
+          bash scripts/verify-container-storage.sh "${GHCR_IMAGE}:1.4.10-${{ matrix.suffix }}" "${GHCR_IMAGE}:${APP_VERSION}-${{ matrix.suffix }}"
 
       - name: Verify Compose authentication, reports and restart persistence
         env:

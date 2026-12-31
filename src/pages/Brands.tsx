@@ -1,3 +1,5 @@
+import { EmptyList, ListFooter, SearchField } from '../components/common/ListControls';
+import PageFeedback from '../components/common/PageFeedback';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useProgressiveList } from '../hooks/useProgressiveList';
@@ -6,7 +8,6 @@ import { useFormSessionGuard } from '../hooks/useFormSessionGuard';
 import { useStore, Brand } from '../store/useStore';
 import type { BrandContact } from '../types';
 import {
-  Search,
   Plus,
   Phone,
   Edit2,
@@ -55,23 +56,25 @@ export default function Brands() {
     contacts: [] as BrandContact[]
   });
 
-  const allIndustries = useMemo(() => {
-    const industries = new Set<string>();
-    brands.forEach(b => {
-      if (b.industry) industries.add(b.industry);
-    });
-    return Array.from(industries);
+  const industryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { industry } of brands) {
+      if (industry) counts.set(industry, (counts.get(industry) ?? 0) + 1);
+    }
+    return counts;
   }, [brands]);
+  const allIndustries = Array.from(industryCounts.keys());
 
   const filteredBrands = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
     return brands.filter(brand => {
       const contactsSearch = (brand.contacts || []).some(c =>
-        (c.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (c.phone || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (c.note || '').toLowerCase().includes(searchTerm.toLowerCase())
+        (c.name || '').toLowerCase().includes(query) ||
+        (c.phone || '').toLowerCase().includes(query) ||
+        (c.note || '').toLowerCase().includes(query)
       );
-      const matchesSearch = brand.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          (brand.contact || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      const matchesSearch = brand.name.toLowerCase().includes(query) ||
+                          (brand.contact || '').toLowerCase().includes(query) ||
                           contactsSearch;
       const matchesIndustry = industryFilter === 'all' ? true : brand.industry === industryFilter;
       return matchesSearch && matchesIndustry;
@@ -84,7 +87,7 @@ export default function Brands() {
       totalIncome: number,
       avgOrderValue: number,
       lastOrderDate: string | null
-    }> = {};
+    }> = Object.create(null);
 
     brands.forEach(b => {
       stats[b.name] = { totalOrders: 0, totalIncome: 0, avgOrderValue: 0, lastOrderDate: null };
@@ -223,17 +226,18 @@ export default function Brands() {
   const brandsView = useProgressiveList(filteredBrands, undefined, `${searchTerm}|${industryFilter}`);
 
 
-  if (loadState === 'loading') return <div key="loading" role="status" className="card-pixel p-6"><h1 className="text-lg font-bold mb-3">品牌/客户管理</h1>正在加载品牌…</div>;
-  if (loadState === 'error') return <div key="error" role="alert" className="card-pixel p-6"><h1 className="text-lg font-bold mb-3">品牌/客户管理</h1>品牌数据加载失败，请检查连接后重试。<button type="button" className="ml-3 underline" onClick={() => void retryLoad()}>重试</button></div>;
+  if (loadState !== 'ready') {
+    return <PageFeedback title="品牌/客户管理" state={loadState} loading="正在加载品牌…" error="品牌数据加载失败，请检查连接后重试。" onRetry={retryLoad} />;
+  }
 
   return (
     <div key="content" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-7xl mx-auto pb-10">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="list-heading">
         <div>
           <h1 className="text-2xl font-bold text-panda-black">品牌/客户管理</h1>
           <p className="text-gray-500 text-sm mt-1">维护你的品牌资源库与合作历史</p>
         </div>
-        <button onClick={() => handleOpenModal()} className="btn-sketch flex items-center justify-center gap-2">
+        <button onClick={() => handleOpenModal()} className="btn-primary">
           <Plus size={18} />
           <span>添加新品牌</span>
         </button>
@@ -245,17 +249,7 @@ export default function Brands() {
           <div className="card-sketch p-5 space-y-6">
             <div>
               <h3 className="text-sm font-bold text-gray-600 uppercase tracking-wider mb-3">搜索</h3>
-              <div className="relative">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600" />
-                <input
-                  aria-label="搜索品牌"
-                  type="text"
-                  placeholder="品牌名/联系人..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full form-control pl-9"
-                />
-              </div>
+              <SearchField label="搜索品牌" placeholder="品牌名、联系人" value={searchTerm} onChange={setSearchTerm} />
             </div>
 
             <div>
@@ -276,12 +270,13 @@ export default function Brands() {
                   </span>
                 </button>
                 {allIndustries.map(ind => {
-                  const count = brands.filter(b => b.industry === ind).length;
+                  const count = industryCounts.get(ind);
                   const isDefault = ['美妆护肤', '数码科技', '生活家居', '服饰穿搭', '美食饮品', '母婴宠物', '教育培训', '其他'].includes(ind);
                   
                   return (
                     <div key={ind} className="group/item relative">
                       <button
+                        aria-pressed={industryFilter === ind}
                         onClick={() => setIndustryFilter(ind)}
                         className={clsx(
                           "w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-all pr-8",
@@ -299,7 +294,7 @@ export default function Brands() {
                             e.stopPropagation();
                             handleDeleteIndustry(ind);
                           }}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-600 hover:text-danger opacity-0 group-hover/item:opacity-100 transition-all"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-600 hover:text-danger opacity-0 group-hover/item:opacity-100 hover-visible transition-opacity"
                           title="删除分类"
                         >
                           <Trash2 size={12} />
@@ -347,12 +342,12 @@ export default function Brands() {
               return (
                 <div key={brand.id} className="card-sketch p-3 group relative bg-panda-white">
                   <div className="flex items-start justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-lg bg-panda-black text-panda-white flex items-center justify-center font-bold text-sm">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="shrink-0 w-8 h-8 rounded-lg bg-panda-black text-panda-white flex items-center justify-center font-bold text-sm">
                         {brand.name.charAt(0)}
                       </div>
-                      <div>
-                        <h3 className="font-bold text-sm text-panda-black truncate">{brand.name}</h3>
+                      <div className="min-w-0">
+                        <h3 title={brand.name} className="font-bold text-sm text-panda-black truncate">{brand.name}</h3>
                         <span className="text-[10px] text-gray-600">{brand.industry || '未分类'}</span>
                       </div>
                     </div>
@@ -425,24 +420,12 @@ export default function Brands() {
               );
             })}
 
-            {brandsView.windowed && (
-                <div className="flex flex-col items-center gap-1 py-4">
-                  {brandsView.hasMore && (
-                    <button type="button" onClick={brandsView.loadMore} className="btn-secondary text-sm">
-                      加载更多
-                    </button>
-                  )}
-                  <span className="text-xs text-gray-500">
-                    已显示 {brandsView.visibleCount} / {brandsView.total} 条
-                  </span>
-                </div>
-              )}
+            <ListFooter view={brandsView} />
 
             {filteredBrands.length === 0 && (
-              <div className="col-span-full py-16 flex flex-col items-center justify-center text-gray-600 card-sketch">
-                <AlertCircle size={32} className="text-gray-200 mb-2" />
-                <p className="text-sm">未找到品牌</p>
-              </div>
+              <EmptyList title={brands.length ? '未找到品牌' : '暂无品牌'}>
+                {brands.length ? '请调整关键词或行业分类' : '添加品牌，集中管理联系人和合作记录'}
+              </EmptyList>
             )}
           </div>
         </div>

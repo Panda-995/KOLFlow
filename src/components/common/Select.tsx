@@ -125,10 +125,18 @@ export default function Select({
   useEffect(() => {
     if (!open) return;
     measure();
-    const onScrollOrResize = () => measure();
+    let frame = 0;
+    const onScrollOrResize = (event: Event) => {
+      if (frame || event.target === panelRef.current) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
+    };
     window.addEventListener('scroll', onScrollOrResize, true);
     window.addEventListener('resize', onScrollOrResize);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener('scroll', onScrollOrResize, true);
       window.removeEventListener('resize', onScrollOrResize);
     };
@@ -235,11 +243,13 @@ export default function Select({
           tabIndex={-1}
           aria-label={ariaLabel}
           className="select-panel"
+          data-side={position.bottom == null ? "bottom" : "top"}
           style={{
             top: position.top,
             bottom: position.bottom,
             left: position.left,
             minWidth: position.minWidth,
+            maxWidth: window.innerWidth - position.left - PANEL_GAP,
             maxHeight: position.maxHeight,
           }}
         >

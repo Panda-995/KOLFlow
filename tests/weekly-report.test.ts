@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
+import { buildTrend, platformBreakdown } from '../src/lib/analytics.ts';
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -218,4 +219,23 @@ test('报告接口失败时生成可重试的明确通知，而不是静默空�
   assert.equal(notifications.length, 1);
   assert.equal(notifications[0].action, 'retry-report');
   assert.match(notifications[0].message, /点击重试/);
+});
+
+test('统计趋势按结算日和接单日分桶，跨年周报不遗漏空日或小数金额', () => {
+  const period = { type: 'weekly' as const, start: '2026-12-29', end: '2027-01-04' };
+  const data = buildTrend('2026', 'all', period,
+    [{ date: '2027-01-01', amount: 0.1 }, { date: '2027-01-01', amount: 0.2 }],
+    [{ acceptDate: '2026-12-31' }], [{ date: '2026-12-31', amount: 30 }]);
+  assert.equal(data.length, 7);
+  assert.deepEqual(data[2], { name: '12/31', 收入: 0, 商单数: 1, 推广费: 30 });
+  assert.deepEqual(data[3], { name: '01/01', 收入: 0.3, 商单数: 0, 推广费: 0 });
+  assert.equal(buildTrend('2024', '02', null, [], [], []).length, 29);
+  assert.equal(buildTrend('2026', 'all', null, [], [], []).length, 12);
+});
+
+test('同一商单按平台去重，平台超出图例容量后占比仍覆盖全部次数', () => {
+  const result = platformBreakdown([{ platforms: ['A','A','B','C','D','E','F','G'] }, { platforms: ['A'] }]);
+  assert.equal(result.length, 6);
+  assert.deepEqual(result[0], { name: 'A', value: 2 });
+  assert.equal(result.reduce((n, p) => n + p.value, 0), 8);
 });

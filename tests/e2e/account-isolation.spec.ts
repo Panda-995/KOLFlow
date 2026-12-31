@@ -123,7 +123,7 @@ test('同一页面内切换账号：旧账号的写操作响应不会写入新�
   await page.getByRole('button', { name: '注册', exact: true }).last().click();
   // 当前路由仍是 /brands
   await expect(page.getByRole('heading', { name: '品牌/客户管理' })).toBeVisible();
-  await expect(page.getByText('未找到品牌')).toBeVisible();
+  await expect(page.getByText('暂无品牌', { exact: true })).toBeVisible();
 
   // 新账号页面已就绪，放行旧写请求
   releaseStale();

@@ -1,3 +1,7 @@
+import { EmptyList, ListFooter, SearchField, SegmentedControl } from '../components/common/ListControls';
+import { useProgressiveList } from '../hooks/useProgressiveList';
+import { formatLocalDate } from '../lib/dateFilter';
+import PageFeedback from '../components/common/PageFeedback';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Select from '../components/common/Select';
@@ -14,7 +18,6 @@ import {
   Building2,
   AlertCircle,
   Filter,
-  Search,
   Package
 } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -75,10 +78,11 @@ export default function Todos() {
   ));
 
   const filteredTodos = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
     return todos.filter(todo => {
       const matchesStatus = filter === 'all' ? true : (filter === 'active' ? !todo.completed : todo.completed);
       const matchesCategory = categoryFilter === 'all' ? true : todo.category === categoryFilter;
-      const matchesSearch = todo.content.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesSearch = !query || todo.content.toLowerCase().includes(query);
       return matchesStatus && matchesCategory && matchesSearch;
     }).sort((a, b) => {
       if (a.completed !== b.completed) return a.completed ? 1 : -1;
@@ -86,6 +90,9 @@ export default function Todos() {
       return priorityMap[a.priority] - priorityMap[b.priority];
     });
   }, [todos, filter, categoryFilter, searchQuery]);
+
+  const tasksView = useProgressiveList(filteredTodos, undefined, JSON.stringify([searchQuery, filter, categoryFilter]));
+  const completedCount = useMemo(() => todos.filter(t => t.completed).length, [todos]);
 
   const categories = useMemo(() => {
     return brands.map(b => b.name);
@@ -157,7 +164,28 @@ export default function Todos() {
   const nextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
   const prevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
 
-  // 预计算日历数据，避免在渲染时重复计算
+  // 每次数据变动只索引一次。接单、交稿在同一天时同一商单只出现一次。
+  const schedule = useMemo(() => {
+    const days = new Map<string, { todos: typeof todos; orders: typeof orders }>();
+    const bucket = (date?: string) => {
+      if (!date) return;
+      const parsed = parseISO(date);
+      if (Number.isNaN(parsed.getTime())) return;
+      const key = formatLocalDate(parsed);
+      if (!days.has(key)) days.set(key, { todos: [], orders: [] });
+      return days.get(key);
+    };
+    for (const todo of todos) bucket(todo.dueDate)?.todos.push(todo);
+    for (const order of orders) {
+      const accept = bucket(order.acceptDate);
+      const submit = bucket(order.submitDate);
+      accept?.orders.push(order);
+      if (submit !== accept) submit?.orders.push(order);
+    }
+    return days;
+  }, [todos, orders]);
+  const selectedDay = selectedDate ? schedule.get(formatLocalDate(selectedDate)) : undefined;
+
   const calendarData = useMemo(() => {
     const monthStart = startOfMonth(currentMonth);
     const monthEnd = endOfMonth(monthStart);
@@ -169,24 +197,19 @@ export default function Todos() {
 
     while (day <= endDate) {
       const cloneDay = day;
-      const dayTodos = todos.filter(t => t.dueDate && isSameDay(parseISO(t.dueDate), cloneDay));
-      const dayOrders = orders.filter(order => {
-        const acceptDate = order.acceptDate ? parseISO(order.acceptDate) : null;
-        const submitDate = order.submitDate ? parseISO(order.submitDate) : null;
-        return (acceptDate && isSameDay(acceptDate, cloneDay)) || (submitDate && isSameDay(submitDate, cloneDay));
-      });
+      const entries = schedule.get(formatLocalDate(day));
 
       days.push({
         date: cloneDay,
         isCurrentMonth: isSameMonth(cloneDay, monthStart),
-        todos: dayTodos,
-        orders: dayOrders
+        todos: entries?.todos ?? [],
+        orders: entries?.orders ?? []
       });
       day = addDays(day, 1);
     }
 
     return days;
-  }, [currentMonth, todos, orders]);
+  }, [currentMonth, schedule]);
 
   const renderCalendar = useCallback(() => {
     const rows: React.ReactElement[] = [];
@@ -205,19 +228,20 @@ export default function Todos() {
       days.push(
         <div
           className={clsx(
-            "min-w-0 lg:min-h-[100px] border border-panda-black/10 lg:p-2 flex flex-col gap-1 transition-all group relative bg-panda-white",
+            "min-w-0 lg:min-h-[100px] border-r border-b border-border/80 lg:p-2 flex flex-col gap-1 transition-all group relative bg-panda-white",
             isCurrentMonth ? "bg-panda-white" : "bg-gray-50/50 text-gray-600",
-            isSameDay(date, new Date()) ? "border-panda-black bg-panda-black/5" : ""
+            isSameDay(date, new Date()) ? "bg-accent/10" : ""
           )}
           key={date.toString()}
         >
           <button type="button" className="lg:hidden min-h-14 w-full text-xs flex flex-col items-center justify-center gap-1"
-            aria-label={`查看 ${dayLabel} 日程，${count} 项`} onClick={openDay}>
-            <span className={clsx(isCurrentMonth ? 'font-bold' : 'text-gray-600', isSameDay(date, new Date()) && 'underline')}>{formattedDate}</span>
-            <span className="text-[10px] text-info">{count ? `${count}项` : '—'}</span>
+            onClick={openDay}>
+            <span className="sr-only">查看 {dayLabel} 日程，{count} 项</span>
+            <span aria-hidden="true" className={clsx(isCurrentMonth ? 'font-bold' : 'text-gray-600', isSameDay(date, new Date()) && 'underline')}>{formattedDate}</span>
+            <span aria-hidden="true" className="text-[10px] h-4 text-info">{count ? `${count}项` : null}</span>
           </button>
           <div className="hidden lg:flex justify-between items-center mb-1">
-            <button type="button" aria-label={`查看 ${dayLabel} 日程，${count} 项`} onClick={openDay} className={clsx(
+            <button type="button" aria-label={`${formattedDate} 日，查看 ${dayLabel} 日程，${count} 项`} onClick={openDay} className={clsx(
               "text-sm font-bold w-7 h-7 flex items-center justify-center rounded-full transition-colors",
               isSameDay(date, new Date()) ? "bg-panda-black text-panda-white" : "text-panda-black"
             )}>
@@ -230,7 +254,7 @@ export default function Todos() {
                 setIsModalOpen(true);
               }}
               aria-label={`在 ${dayLabel} 新建任务`}
-              className="max-md:opacity-100 opacity-0 group-hover:opacity-100 hover-visible p-1 hover:bg-panda-black/10 rounded-md transition-all text-gray-600 hover:text-panda-black"
+              className="max-md:opacity-100 opacity-0 group-hover:opacity-100 hover-visible focus-visible:opacity-100 p-1.5 hover:bg-panda-black/10 rounded-md transition-all text-gray-600 hover:text-panda-black"
             >
               <Plus size={14} />
             </button>
@@ -294,39 +318,26 @@ export default function Todos() {
       }
     });
 
-    return <div className="border-2 border-panda-black/20 rounded-2xl overflow-hidden">{rows}</div>;
+    return <div className="border border-border rounded-xl overflow-hidden">{rows}</div>;
   }, [calendarData, formData, invalidateFormSession]);
 
-  if (loadState === 'loading') return <div key="loading" role="status" className="card-pixel p-6"><h1 className="text-lg font-bold mb-3">任务与日程</h1>正在加载待办…</div>;
-  if (loadState === 'error') return <div key="error" role="alert" className="card-pixel p-6"><h1 className="text-lg font-bold mb-3">任务与日程</h1>待办数据加载失败，请检查连接后重试。<button type="button" className="ml-3 underline" onClick={() => void retryLoad()}>重试</button></div>;
+  if (loadState !== 'ready') {
+    return <PageFeedback title="任务与日程" state={loadState} loading="正在加载待办…" error="待办数据加载失败，请检查连接后重试。" onRetry={retryLoad} />;
+  }
 
   return (
     <div key="content" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl mx-auto pb-10">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="list-heading">
         <div>
           <h1 className="text-xl font-bold text-panda-black">任务与日程</h1>
           <p className="text-gray-500 text-xs mt-1">管理你的日常任务和商单进度</p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="segment-group">
-            <button
-              onClick={() => setViewMode('calendar')}
-              type="button"
-              aria-pressed={viewMode === 'calendar'}
-              className="segment p-1.5 px-3 text-sm"
-            >
-              <CalendarIcon size={16} /> 日历
-            </button>
-            <button
-              onClick={() => setViewMode('list')}
-              type="button"
-              aria-pressed={viewMode === 'list'}
-              className="segment p-1.5 px-3 text-sm"
-            >
-              <ListIcon size={16} /> 列表
-            </button>
-          </div>
-          <button onClick={() => { invalidateFormSession(); setIsModalOpen(true); }} className="btn-sketch flex items-center gap-2 text-sm">
+          <SegmentedControl label="任务视图" value={viewMode} onChange={setViewMode} options={[
+            { value: 'calendar', label: <><CalendarIcon size={16} /> 日历</> },
+            { value: 'list', label: <><ListIcon size={16} /> 列表</> },
+          ]} />
+          <button onClick={() => { invalidateFormSession(); setIsModalOpen(true); }} className="btn-primary flex items-center gap-2 text-sm">
             <Plus size={16} />
             <span>新建任务</span>
           </button>
@@ -334,7 +345,7 @@ export default function Todos() {
       </div>
 
       {/* 图例 */}
-      <div className="flex gap-4 text-xs">
+      <div className={clsx('gap-4 text-xs hidden', viewMode === 'calendar' && 'lg:flex')}>
         <div className="flex items-center gap-2 text-gray-600">
           <div className="w-3 h-3 rounded-full bg-success"></div>
           <span>接单日期</span>
@@ -353,17 +364,18 @@ export default function Todos() {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
           {/* Sidebar Filters */}
           <div className="lg:col-span-1 space-y-6">
-            <div className="card-sketch p-5 space-y-5">
+            <div className="card-sketch task-filters">
               <div>
                 <h3 className="text-sm font-bold text-gray-600 uppercase tracking-wider mb-3">状态过滤</h3>
                 <div className="space-y-1">
                   {([
                     { id: 'all', label: '全部任务', count: todos.length },
-                    { id: 'active', label: '进行中', count: todos.filter(t => !t.completed).length },
-                    { id: 'completed', label: '已完成', count: todos.filter(t => t.completed).length },
+                    { id: 'active', label: '进行中', count: todos.length - completedCount },
+                    { id: 'completed', label: '已完成', count: completedCount },
                   ] satisfies Array<{ id: TodoStatusFilter; label: string; count: number }>).map(item => (
                     <button
                       key={item.id}
+                      aria-pressed={filter === item.id}
                       onClick={() => setFilter(item.id)}
                       className={clsx(
                         "w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-all",
@@ -383,6 +395,7 @@ export default function Todos() {
                 <h3 className="text-sm font-bold text-gray-600 uppercase tracking-wider mb-3">品牌分类</h3>
                 <div className="space-y-1">
                   <button
+                    aria-pressed={categoryFilter === 'all'}
                     onClick={() => setCategoryFilter('all')}
                     className={clsx(
                       "w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all",
@@ -395,6 +408,7 @@ export default function Todos() {
                   {categories.map(cat => (
                     <button
                       key={cat}
+                      aria-pressed={categoryFilter === cat}
                       onClick={() => setCategoryFilter(cat)}
                       className={clsx(
                         "w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all",
@@ -412,30 +426,18 @@ export default function Todos() {
 
           {/* Main List */}
           <div className="lg:col-span-3 space-y-4">
-            <div className="flex items-center gap-3 bg-panda-white p-2 rounded-2xl border-2 border-panda-black/10">
-              <div className="flex-1 flex items-center gap-2 px-3">
-                <Search size={18} className="text-gray-500" />
-                <input
-                  type="text"
-                  aria-label="搜索任务"
-                  placeholder="搜索任务..."
-                  value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
-                  className="w-full bg-transparent outline-none text-sm py-2"
-                />
-              </div>
-            </div>
+            <SearchField label="搜索任务" value={searchQuery} onChange={setSearchQuery} />
 
             <div className="space-y-3">
-              {filteredTodos.map(todo => {
+              {tasksView.visibleItems.map(todo => {
                 const priority = PRIORITIES.find(p => p.id === todo.priority) || PRIORITIES[1];
 
                 return (
                   <div
                     key={todo.id}
                     className={clsx(
-                      "flex items-center gap-4 p-4 rounded-2xl border-2 transition-all group",
-                      todo.completed ? "bg-gray-50 border-transparent opacity-60" : "bg-panda-white border-panda-black/10 hover:border-panda-black/30"
+                      "flex items-center gap-3 p-4 rounded-2xl border transition-colors group",
+                      todo.completed ? "bg-gray-50 border-border" : "bg-panda-white border-border hover:border-panda-black/25"
                     )}
                   >
                     <button
@@ -458,8 +460,8 @@ export default function Todos() {
                           {todo.content}
                         </p>
                         {todo.category && (
-                          <span className="p-1 rounded-md bg-gray-50 flex items-center gap-1 text-[10px] text-gray-500 font-bold border border-panda-black/10">
-                            <Building2 size={10} />
+                          <span className="max-w-[44%] truncate p-1 rounded-md bg-gray-50 inline-block text-[11px] text-gray-500 font-bold border border-panda-black/10">
+                            <Building2 className="inline mr-1" size={11} />
                             {todo.category}
                           </span>
                         )}
@@ -489,30 +491,27 @@ export default function Todos() {
                 );
               })}
 
+              <ListFooter view={tasksView} />
               {filteredTodos.length === 0 && (
-                <div className="py-20 flex flex-col items-center justify-center text-gray-600 card-sketch">
-                  <div className="w-16 h-16 border-2 border-dashed border-gray-300 rounded-full flex items-center justify-center mb-4">
-                    <AlertCircle size={32} className="text-gray-300" />
-                  </div>
-                  <h3 className="text-sm font-bold text-gray-600">未找到任务</h3>
-                  <p className="text-xs text-gray-500">尝试调整过滤条件或搜索关键词</p>
-                </div>
+                <EmptyList title={todos.length ? '未找到任务' : '暂无任务'}>
+                  {todos.length ? '请调整关键词或筛选条件' : '新建任务后可在日历中查看截止日期'}
+                </EmptyList>
               )}
             </div>
           </div>
         </div>
       ) : (
-        <div className="card-sketch p-6 bg-panda-white">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-4">
-              <h2 className="text-lg font-bold text-panda-black">
+        <div className="card-sketch p-3 sm:p-6 bg-panda-white">
+          <div className="mb-4 sm:mb-6">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-4 justify-between sm:justify-start whitespace-nowrap">
+              <h2 className="text-base sm:text-lg font-bold text-panda-black">
                 {format(currentMonth, 'yyyy年 MM月', { locale: zhCN })}
               </h2>
-              <div className="segment-group gap-1">
+              <div className="segment-group shrink-0 gap-0 sm:gap-1">
                 <button type="button" aria-label="上个月" onClick={prevMonth} className="p-1.5 hover:bg-panda-black/10 rounded-lg transition-all text-gray-600">
                   <ChevronLeft size={18} aria-hidden="true" />
                 </button>
-                <button onClick={() => setCurrentMonth(new Date())} className="px-3 py-1 text-xs font-bold hover:bg-panda-black/10 rounded-lg transition-all text-gray-600">
+                <button onClick={() => setCurrentMonth(new Date())} className="px-2 sm:px-3 py-1 text-xs font-bold hover:bg-panda-black/10 rounded-lg transition-all text-gray-600">
                   今天
                 </button>
                 <button type="button" aria-label="下个月" onClick={nextMonth} className="p-1.5 hover:bg-panda-black/10 rounded-lg transition-all text-gray-600">
@@ -580,7 +579,7 @@ export default function Todos() {
                       className={clsx(
                         "flex-1 py-2 rounded-lg border-2 text-xs font-bold transition-all",
                         formData.priority === p.id
-                          ? "border-panda-black bg-panda-black text-panda-white shadow-[2px_2px_0_0_var(--shadow-hard-soft)]"
+                          ? "border-panda-black bg-panda-black text-panda-white shadow-sm"
                           : "border-panda-black/20 hover:border-panda-black/50 hover:-translate-y-px"
                       )}
                     >
@@ -615,11 +614,7 @@ export default function Todos() {
           {selectedDate && (
             <>
               {/* 显示商单 */}
-              {orders.filter(order => {
-                const acceptDate = order.acceptDate ? parseISO(order.acceptDate) : null;
-                const submitDate = order.submitDate ? parseISO(order.submitDate) : null;
-                return (acceptDate && isSameDay(acceptDate, selectedDate)) || (submitDate && isSameDay(submitDate, selectedDate));
-              }).map(order => {
+              {selectedDay?.orders.map(order => {
                 const isAccept = order.acceptDate && isSameDay(parseISO(order.acceptDate), selectedDate);
                 return (
                   <div
@@ -652,7 +647,7 @@ export default function Todos() {
               })}
 
               {/* 显示待办 */}
-              {todos.filter(t => t.dueDate && isSameDay(parseISO(t.dueDate), selectedDate)).map(todo => {
+              {selectedDay?.todos.map(todo => {
                 const priority = PRIORITIES.find(p => p.id === todo.priority) || PRIORITIES[1];
 
                 return (
@@ -701,12 +696,7 @@ export default function Todos() {
             </>
           )}
 
-          {selectedDate && todos.filter(t => t.dueDate && isSameDay(parseISO(t.dueDate), selectedDate)).length === 0 &&
-            orders.filter(order => {
-              const acceptDate = order.acceptDate ? parseISO(order.acceptDate) : null;
-              const submitDate = order.submitDate ? parseISO(order.submitDate) : null;
-              return (acceptDate && isSameDay(acceptDate, selectedDate)) || (submitDate && isSameDay(submitDate, selectedDate));
-            }).length === 0 && (
+          {selectedDate && !selectedDay && (
             <div className="py-12 flex flex-col items-center justify-center text-gray-600">
               <div className="w-16 h-16 border-2 border-dashed border-gray-300 rounded-full flex items-center justify-center mb-3">
                 <AlertCircle size={32} className="text-gray-300" />

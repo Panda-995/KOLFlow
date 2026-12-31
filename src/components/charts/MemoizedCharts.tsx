@@ -46,7 +46,7 @@ export const AreaChartComponent = memo(function AreaChartComponent({
         <AreaChart data={data}>
           <defs>
             <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={strokeColor} stopOpacity={0.1} />
+              <stop offset="5%" stopColor={strokeColor} stopOpacity={0.31} />
               <stop offset="95%" stopColor={strokeColor} stopOpacity={0} />
             </linearGradient>
           </defs>
@@ -62,7 +62,9 @@ export const AreaChartComponent = memo(function AreaChartComponent({
             axisLine={false}
             tickLine={false}
             tick={{ fill: '#6B7280', fontSize: 12 }}
-            dx={-10}
+            dx={-5}
+            width="auto"
+            tickFormatter={value => Number(value).toLocaleString('zh-CN')}
           />
           <Tooltip
             contentStyle={{
@@ -74,7 +76,7 @@ export const AreaChartComponent = memo(function AreaChartComponent({
             itemStyle={{ color: '#1A1A1A', fontWeight: 600 }}
             cursor={{ stroke: strokeColor, strokeWidth: 1, strokeDasharray: '4 4' }}
           />
-          <Area
+          <Area animationDuration={850} animationEasing="ease-in-out" isAnimationActive="auto"
             type="monotone"
             name={dataName ?? dataKey}
             dataKey={dataKey}
@@ -82,7 +84,7 @@ export const AreaChartComponent = memo(function AreaChartComponent({
             strokeWidth={3}
             fillOpacity={1}
             fill={`url(#${fillId})`}
-            dot={{ r: 4, fill: strokeColor, strokeWidth: 2, stroke: '#FFFFFF' }}
+            dot={{ r: 3, fill: strokeColor, strokeWidth: 2, stroke: '#FFFFFF' }}
             activeDot={{ r: 6, fill: strokeColor, strokeWidth: 0 }}
           />
         </AreaChart>
@@ -144,7 +146,7 @@ export const LineChartComponent = memo(function LineChartComponent({
           />
           <Legend />
           {lines.map((line, index) => (
-            <Line
+            <Line animationDuration={450} isAnimationActive="auto"
               key={index}
               yAxisId={line.yAxisId || 'left'}
               type="monotone"
@@ -179,7 +181,7 @@ export const PieChartComponent = memo(function PieChartComponent({
     <div style={{ width: '100%', minWidth: 0, height }}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <PieChart>
-          <Pie
+          <Pie animationDuration={450} isAnimationActive="auto"
             data={data}
             cx="50%"
             cy="50%"
@@ -244,7 +246,7 @@ export const BarChartComponent = memo(function BarChartComponent({
               boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
             }}
           />
-          <Bar dataKey="value" radius={layout === 'vertical' ? [0, 4, 4, 0] : [4, 4, 0, 0]}>
+          <Bar animationDuration={450} isAnimationActive="auto" dataKey="value" radius={layout === 'vertical' ? [0, 4, 4, 0] : [4, 4, 0, 0]}>
             {data.map((entry, index) => (
               <Cell key={`cell-${index}`} fill={entry.color || COLORS[index % COLORS.length]} />
             ))}

@@ -2,7 +2,7 @@
 
 - 应用名称：KOLFlow
 - 应用 ID：`com.panda.kolflow`
-- 当前版本：`1.4.10.0019`
+- 当前版本：`1.4.11.0020`
 - 分类：实用工具
 - 支持架构：amd64、arm64
 - 开发者：熊猫不是猫QAQ
@@ -26,19 +26,16 @@ KOLFlow is an independently developed, self-hosted collaboration manager for con
 
 ## 更新说明
 
-- 切换账号后阻止旧标签页提交，避免重复建单。商单回退时保留手工账单和带图资产，分期收款可核对差额。修复备份金额、CSV 多产品回导、推广费统计和待办提醒，改善手机日历及平板显示。
-- 升级前请先导出完整 JSON 备份。首次启动时会为账单和待办增加来源标记，数据目录及备份格式保持不变。若需回退，请使用升级前的备份。
+- 工作台新增快捷搜索，数据统计支持单月每日趋势和平台联动。统一列表筛选、分页和弹窗交互，优化长待办列表与日历性能。
+- 升级前请导出完整 JSON 备份，升级时沿用原数据目录。
 - 请勿让应用的 Docker 配置版 与绿联应用中心版同时读写同一数据库目录。
-- Web、Docker 和 Android 为 1.4.10，Android versionCode 17，UGOS Pro 为 1.4.10.0019。
 
 ## Update Notes
 
-- Prevent cross-account submissions and duplicate orders. Preserve manual bills and assets with images on order rollback. Review instalment balances in order details.
-- Correct backup amount parsing, multi-product CSV imports, promotion totals and task reminders. Improve mobile calendars and tablet layouts.
-- Export a full JSON backup before upgrading. The first start adds origin flags to bills and tasks. Restore the pre-upgrade backup if rolling back.
+- Search for pages and actions from the dashboard. Explore daily trends by month and filter platform breakdowns. Lists and dialogs now share controls, and long task lists load in batches.
+- Export a full JSON backup before updating. Keep the existing data directory.
 - Never let the Docker Compose deployment and the UGOS Pro App Center installation read and write the same database folder at the same time.
-- Web, Docker and Android use version 1.4.10 (Android versionCode 17). UGOS Pro uses 1.4.10.0019.
 
 ## 上架素材
 
-原图保存在 `public/store-listing/pc` 和 `public/store-listing/mobile`，随 Docker 镜像包含在双架构 UPK 内。Release 同时提供 `KOLFlow-v1.4.10-ugreen-store-assets.zip`，包含图标、六张详情图、本说明和素材校验清单，供应用中心提交使用。详情图仍需在上架时提交，UPK 内包含图片不会自动更新应用中心展示。
+原图保存在 `public/store-listing/pc` 和 `public/store-listing/mobile`，随 Docker 镜像包含在双架构 UPK 内。Release 同时提供 `KOLFlow-v1.4.11-ugreen-store-assets.zip`，包含图标、六张详情图、本说明和素材校验清单，供应用中心提交使用。详情图仍需在上架时提交，UPK 内包含图片不会自动更新应用中心展示。

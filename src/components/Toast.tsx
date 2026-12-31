@@ -61,20 +61,20 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"
       >
         {toasts.map((toast) => (
-          <ToastItem key={toast.id} toast={toast} onRemove={() => removeToast(toast.id)} />
+          <ToastItem key={toast.id} toast={toast} onRemove={removeToast} />
         ))}
       </div>
     </ToastContext.Provider>
   );
 }
 
-function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: () => void }) {
+function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: (id: string) => void }) {
   useEffect(() => {
     // 重要警告不自动关闭：长文案 3 秒读不完（备份可恢复性风险属于此类）
     if (toast.persistent) return;
-    const timer = setTimeout(onRemove, toast.type === 'error' ? 6000 : 3000);
+    const timer = setTimeout(() => onRemove(toast.id), toast.type === 'error' ? 6000 : 3000);
     return () => clearTimeout(timer);
-  }, [onRemove, toast.type, toast.persistent]);
+  }, [onRemove, toast]);
 
   const icons = {
     success: <CheckCircle className="text-success" size={18} />,
@@ -94,13 +94,13 @@ function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: () => void }) 
     <div
       role={toast.type === 'error' ? 'alert' : 'none'}
       className={clsx(
-        "pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg animate-in slide-in-from-right-full duration-300 max-w-[min(92vw,26rem)]",
+        "toast-receipt pointer-events-auto flex items-center gap-3 pl-4 pr-2 py-2 rounded-xl border shadow-lg animate-in slide-in-from-bottom-4 max-w-[min(92vw,26rem)]",
         bgColors[toast.type]
       )}
     >
       {icons[toast.type]}
-      <p className="text-sm font-medium text-gray-800 break-words">{toast.message}</p>
-      <button onClick={onRemove} aria-label="关闭通知" className="text-gray-600 hover:text-gray-600 transition-colors">
+      <p className="text-sm min-w-0 flex-1 font-medium text-gray-800 [overflow-wrap:anywhere]">{toast.message}</p>
+      <button onClick={() => onRemove(toast.id)} aria-label="关闭通知" className="p-1.5 rounded-md shrink-0 text-gray-600 hover:bg-black/5 transition-colors">
         <X size={16} />
       </button>
     </div>
