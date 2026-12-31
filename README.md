@@ -1,51 +1,71 @@
 # KOLFlow · 自媒体商单管理
 
+[![GitHub 最新版本](https://img.shields.io/github/v/release/Panda-995/KOLFlow?label=KOLFlow)](https://github.com/Panda-995/KOLFlow/releases/latest)
 ![React 19](https://img.shields.io/badge/React-19-blue.svg)
 ![Node.js 推荐 22.12+](https://img.shields.io/badge/Node.js-22.12%2B-green.svg)
 [![AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 
-这周要交哪几篇稿？上个月发的那条视频，尾款到了没？品牌寄来的键盘是要归还，还是算置换收入？
+KOLFlow 是给内容创作者用的自托管商单管理工具。把品牌、报价、交稿日期和发布链接记在一笔商单里，交稿前看日历，结单后查回款和置换产品。服务部署在自己的 NAS 或服务器上，电脑、手机和 Android 客户端共用同一份数据。
 
-KOLFlow 把这些事放在同一笔商单里。接单时记一次品牌、报价和排期，交稿前看待办，发布后留链接，结单时再按合作方式核对账单或资产。可以部署在自己的 NAS 上，电脑和 Android 手机共用一份数据。
+[Docker 部署](#deployment) · [绿联 UPK](#ugos) · [Android APK](#android-app) · [商单与回款](#features) · [数据统计](#analytics) · [API](#api-docs) · [更新日志](#changes)
 
-[官网](https://kolflow.hicp.fun/) · [图文教程](https://post.smzdm.com/p/a6zg63m0/) · [Docker 部署](#deployment) · [数据联动](#features) · [Android](#android-app) · [API](#api-docs) · [更新日志](#changes)
+![仪表盘展示本月收入、月度目标、商单完成率、收入趋势和近期待办](docs/screenshots/dashboard.png)
 
-<p align="center">
-  <img src="public/github.png" alt="KOLFlow" width="800">
-</p>
+点「本月收入」设置月度目标，点「查看日历」安排交稿。电脑端按 `Ctrl + Alt + K`，手机端点顶部放大镜，即可搜索页面和操作，例如「新建商单」或「财务入账」。所有界面截图均使用演示数据。
+
+## 选择安装方式
+
+| 使用场景 | 安装入口 |
+| --- | --- |
+| 已有 Docker 环境 | 使用 [Compose 配置](docker-compose.yml)，支持 Linux AMD64 和 ARM64。 |
+| 在绿联 NAS 上安装 | 从 [最新版 Release](https://github.com/Panda-995/KOLFlow/releases/latest) 下载与处理器架构匹配的 `.upk`，在应用中心手动安装。 |
+| 用手机管理商单 | 先部署上面任一服务端，再用手机浏览器访问，或下载 [Android 客户端](https://github.com/Panda-995/KOLFlow/releases/latest) 连接服务端。 |
+
+[官网](https://kolflow.hicp.fun/) · [图文教程](https://post.smzdm.com/p/a6zg63m0/) · [反馈问题](https://github.com/Panda-995/KOLFlow/issues)
 
 <a id="features"></a>
-
 <a id="tutorial"></a>
 
 ## 从接单到回款
 
-比如，同一个品牌找你做两次合作。第一次付稿费，第二次用产品置换。两笔都要交稿，但对账时只有第一笔该出现在应收款里。
+比如，品牌付 3,000 元稿费，另送一把键盘和一只鼠标。新建商单时选「费用+产品」，填入稿费，再分两行录入产品。完成商单后，账单里可以跟进 3,000 元稿费，资产库里可以分别记录键盘和鼠标的去向。
+
+<p align="center">
+  <a href="docs/screenshots/orders.png"><img src="docs/screenshots/orders.png" alt="商单管理，可按品牌、年月和状态筛选，查看交稿日期和平台" width="49%"></a>
+  <a href="docs/screenshots/calendar.png"><img src="docs/screenshots/calendar.png" alt="任务与日程，按日期查看接单、交稿和待办事项" width="49%"></a>
+</p>
 
 | 操作 | KOLFlow 如何处理 |
 | --- | --- |
 | 新建商单 | 自动生成待办。常接的合作可以存成模板，下次套用时会生成新的单号和接单日期。 |
-| 交稿、发布 | 用日历查排期，在商单里记录发布链接、评论和推广费用。 |
+| 交稿、发布 | 在「Todo」的日历或列表里查排期。回到商单记录发布链接、评论和推广费用。 |
 | 完成付费或直发商单 | 创建或更新关联账单。分期收款时，可以回商单详情核对差额。 |
-| 完成置换或 E 卡商单 | 创建或更新关联资产。资产标记为「已出」后，相关收入会反映在品牌和统计页。 |
-| 复盘 | 在仪表盘和统计页查看收入，按品牌查合作记录，需要追溯修改时查看操作日志。 |
+| 完成置换或 E 卡商单 | 在资产库中管理关联资产。每件资产最多保存 9 张图片，出售后可记录成交金额和日期。 |
+| 完成费用+产品商单 | 费用生成账单，产品按件生成资产。产品估值不会直接计入实收收入。 |
 
-<p align="center">
-  <img src="public/store-listing/pc/01-orders-1854x1236.png" alt="KOLFlow 电脑端：商单进度" width="32%">
-  <img src="public/store-listing/pc/02-workflow-1854x1236.png" alt="KOLFlow 电脑端：待办联动" width="32%">
-  <img src="public/store-listing/pc/03-insights-1854x1236.png" alt="KOLFlow 电脑端：收入与资产统计" width="32%">
-</p>
+**改报价去商单，记回款去账单。** 修改已完成商单的金额、品牌或商品信息，可能更新关联账单和资产。单独编辑或删除账单、资产、待办，不会改动原商单。
 
-**改报价，去商单；记回款，去账单。** 数据从商单向下同步。修改已完成商单的金额、品牌或商品信息，可能更新关联账单和资产。反过来，单独编辑或删除账单、资产、待办，不会改动原商单。
+> **删除前先看关联记录。** 改类型、回退进度或删除商单，系统会调整相应的自动记录。删除还会影响发布链接、评论和推广记录。回退或删除时会保留手工账单、已结算账单、带图资产和已售资产。只想停止催办，可以取消商单。
 
-> **删除前先看关联记录。** 改类型、回退进度或删除商单，系统会调整相应的自动记录。删除还会影响发布链接、评论和推广记录。从 v1.4.10 起，回退或删除时会保留手工账单、已结算账单、带图资产和已售资产。只想停止催办，可以取消商单，不必删除。
+<a id="analytics"></a>
+
+## 数据统计
+
+![数据统计页面，按年份、月份和品牌筛选，展示收入趋势、平台分布、品牌收入排行和订单状态](docs/screenshots/analytics.png)
+
+选「全年」看月度走势，选具体月份看每天的变化。趋势图可切换「收入」「商单数」「推广费」，点趋势图右上角的表格图标可查看每个周期的具体数值。
+
+- **收入**按账单结算日和资产出售日计算。例如 12 月接单、次年 1 月收款，收入计入 1 月。
+- **商单数**按接单日期计算。上面的例子里，商单仍计入 12 月。
+- **平台分布**按合作平台分别计次。同一笔商单在两个平台发布，计为 1 笔商单、2 次平台合作。
+- **推广费**单独统计，优先按关联商单的接单日期归入对应周期，不从总收入中自动扣除。
 
 <a id="deployment"></a>
 <a id="getting-started"></a>
 
 ## Docker 部署
 
-仓库的 [Compose 配置](docker-compose.yml) 使用 `ghcr.io/panda-995/kolflow:latest`，支持 AMD64 和 ARM64。使用现成镜像不需要安装 Node.js。
+仓库的 [Compose 配置](docker-compose.yml) 使用 `ghcr.io/panda-995/kolflow:latest`，支持 AMD64 和 ARM64。也可改用 Docker Hub 的 `panda995/kolflow:latest`。需要固定版本时，将镜像标签 `latest` 替换为 `1.4.11`。使用现成镜像不需要安装 Node.js。
 
 ```bash
 git clone https://github.com/Panda-995/KOLFlow.git
@@ -65,7 +85,7 @@ docker compose ps
 docker compose logs --tail=50 kolflow
 ```
 
-打开 [本机首页](http://localhost:3000)，点「注册账号」，填写邮箱、密码和刚设置的邀请码。部署在 NAS 上时，用 NAS 的局域网 IP 替换 `localhost`。服务状态可以通过 [健康检查](http://localhost:3000/api/health) 确认。
+打开 [本机首页](http://localhost:3000)，点「注册」，填写邮箱、密码和刚设置的邀请码，阅读并勾选隐私政策。部署在 NAS 上时，用 NAS 的局域网 IP 替换 `localhost`。服务状态可以通过 [健康检查](http://localhost:3000/api/health) 确认。
 
 - **端口被占用**：将 Compose 中的 `3000:3000` 改为 `3080:3000`，浏览器改用 3080 端口。容器内部端口保持不变。
 - **数据存放**：默认命名卷 `kolflow-data` 挂载到 `/app/data`。如果改为 NAS 文件夹，先确认容器可写。不要用 `docker compose down -v` 做日常更新，它会删除命名卷。
@@ -73,7 +93,7 @@ docker compose logs --tail=50 kolflow
 
 ### 备份和升级
 
-先导出完整 JSON，另存到部署目录之外。需要定时备份时，可在云端同步页配置 WebDAV。CSV 用于整理表格，不建议拿它替代完整备份。
+在「设置 → 数据管理」导出完整 JSON，另存到部署目录之外。「设置 → 云端同步」可配置 WebDAV 和自动同步周期，自动上传需要保持应用打开。CSV 用于整理表格，不建议拿它替代完整备份。
 
 ```bash
 docker compose pull
@@ -81,32 +101,50 @@ docker compose up -d
 docker compose ps
 ```
 
-升级到 v1.4.10 时，首次启动会给账单和待办增加来源标记。若要回退，请使用升级前的备份。导入旧备份可能补齐缺失的自动账单、资产和待办，恢复后记得抽查几笔已完成的商单。
+从 v1.4.10 升级至 v1.4.11 可继续使用原数据目录和配置。从 v1.4.9 或更早版本升级时，系统会给账单和待办增加来源标记。若要回退，请使用升级前的备份。导入旧备份可能补齐缺失的自动账单、资产和待办，恢复后记得抽查几笔已完成的商单。
+
+<a id="ugos"></a>
+
+## 绿联 UGOS Pro
+
+1. 打开 [GitHub Release](https://github.com/Panda-995/KOLFlow/releases/latest)，x86-64 设备下载以 `amd64_` 开头的 UPK，ARM64 设备下载以 `arm64_` 开头的 UPK。安装时无需下载商店素材 ZIP。
+2. 在「应用中心」选择手动安装，按向导填写 JWT 签名密钥和注册邀请码。数据文件夹留空沿用默认目录，选择共享文件夹时先授予应用读写权限。
+3. 安装后从应用中心打开 KOLFlow，默认端口为 `3441`。首次使用需注册账号。
+
+升级时保留原签名密钥和数据目录。**更换文件夹不会自动迁移数据。** 请先备份、停用应用，再按[数据目录迁移说明](ugreen/README.md)操作。请勿让 Docker 和应用中心版同时读写同一数据库目录。
 
 <a id="android-app"></a>
 
 ## Android 客户端
 
-先部署服务端，再在手机登录页填写服务端地址，使用已有账号登录。手机上的 `localhost` 指向手机自己；在家用 `http://192.168.1.10:3000` 这样的 NAS 地址，外出使用已配置好证书的 HTTPS 域名。HTTP 下的认证字段加密不能替代整条连接的 HTTPS 保护。
-
 <p align="center">
-  <img src="public/store-listing/mobile/01-orders-1125x2436.png" alt="KOLFlow 手机端：商单进度" width="32%">
-  <img src="public/store-listing/mobile/02-workflow-1125x2436.png" alt="KOLFlow 手机端：待办联动" width="32%">
-  <img src="public/store-listing/mobile/03-insights-1125x2436.png" alt="KOLFlow 手机端：收入与资产统计" width="32%">
+  <img src="docs/screenshots/mobile-orders.png" alt="手机端商单列表与交稿日期" width="32%">
+  <img src="docs/screenshots/mobile-tasks.png" alt="手机端待办列表与品牌筛选" width="32%">
+  <img src="docs/screenshots/mobile-analytics.png" alt="手机端收入、商单数和推广费趋势" width="32%">
 </p>
+
+从 [GitHub Release](https://github.com/Panda-995/KOLFlow/releases/latest) 下载文件名以 `-release.apk` 结尾的安装包。登录页填写完整的服务端地址，使用服务端已有账号登录。手机上的 `localhost` 指向手机自己。
+
+| 连接方式 | 服务端地址示例 |
+| --- | --- |
+| Docker 默认端口 | `http://192.168.1.10:3000` |
+| 绿联 UPK 默认端口 | `http://192.168.1.10:3441` |
+| 已配置有效证书和反向代理 | `https://kolflow.example.com` |
+
+将示例 IP、端口或域名替换成实际地址。外网访问请使用 HTTPS。认证字段加密无法保护 HTTP 传输中的全部业务数据。
 
 <details>
 <summary>自行构建 APK</summary>
 
-准备好下方的源码开发环境、JDK 21+ 和 Android SDK。若 Gradle 使用了旧版 Java，先检查 `JAVA_HOME`。
+先在仓库根目录执行 `npm ci`，准备 Node.js 22.12+、JDK 21 和 Android SDK 36。若 Gradle 使用了旧版 Java，先检查 `JAVA_HOME`。
 
 ```bash
 npm run cap:sync
 cd android
-./gradlew assembleDebug
+sh ./gradlew assembleDebug
 ```
 
-Windows PowerShell 将最后一行换成 `.\gradlew.bat assembleDebug`。产物为 `android/app/build/outputs/apk/debug/app-debug.apk`。图标源文件为 `public/app.png`，构建时可通过 `VITE_APP_DOWNLOAD_URL` 覆盖「设置 → 关于项目」中的下载地址。
+Windows PowerShell 将最后一行换成 `.\gradlew.bat assembleDebug`。产物为 `android/app/build/outputs/apk/debug/app-debug.apk`。构建时可通过 `VITE_APP_DOWNLOAD_URL` 覆盖「设置 → 关于项目」中的下载地址。
 
 </details>
 
@@ -115,9 +153,11 @@ Windows PowerShell 将最后一行换成 `.\gradlew.bat assembleDebug`。产物�
 建议 Node.js 22.12+、npm 9+。在仓库根目录准备好前面的 `.env`，开发时不要设置 `NODE_ENV=production`。如已启动 Docker，请先停掉同端口实例或为本地服务另设 `PORT`。
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
+
+源码开发默认使用仓库根目录的 `database.sqlite`，编译后直接启动则默认使用 `build/database.sqlite`。要让两种启动方式读取同一个数据库，请在 `.env` 中指定相同的 `DATA_DIR` 绝对路径，切换前先停止原进程。
 
 生产构建依次执行 `npm run build` 和 `npm run build:server`，设置环境变量 `NODE_ENV=production` 后运行 `node build/server.js`。
 
@@ -125,7 +165,7 @@ npm run dev
 
 ## API 接入
 
-自动化脚本优先使用外部 API。请求头使用 `Authorization: Bearer <API_KEY>`，不要把密钥放进 URL。以下示例假定已在当前终端设置 `KOLFLOW_API_KEY`：
+在「设置 → API 设置」生成 API Key。自动化脚本优先使用外部 API。请求头使用 `Authorization: Bearer <API_KEY>`，不要把密钥放进 URL。以下示例假定已在当前终端设置 `KOLFLOW_API_KEY`：
 
 ```bash
 curl -H "Authorization: Bearer $KOLFLOW_API_KEY" http://localhost:3000/api/external/orders
@@ -134,61 +174,72 @@ curl -H "Authorization: Bearer $KOLFLOW_API_KEY" http://localhost:3000/api/exter
 <details>
 <summary>展开内部接口、外部 API 和鉴权说明</summary>
 
+健康检查、用户检查、获取认证公钥、注册和登录无需登录令牌。其余内部接口需要 `Authorization: Bearer <token>`。登录及注册需确认隐私政策。注册、登录、修改安全设置和注销账号使用 `encryptedAuth` 加密载荷，具体格式见[客户端实现](src/lib/authEncryption.ts)。
 
-除 `/api/health`、注册、登录和用户检查外，内部业务 API 需要 Bearer Token 认证（`Authorization: Bearer <token>`）。
+商单、账单、品牌、资产、待办列表默认返回全部记录。可用 `?limit=50&offset=0` 分页，单页最多 1,000 条，响应头 `X-Total-Count` 返回总数。
 
 ### Authentication | 认证
 
-```bash
+```text
 GET  /api/health               # 健康检查
 GET  /api/auth/check-users     # 检查是否已有用户
-GET  /api/auth/encryption-key  # 获取一次性认证公钥与挑战值
+GET  /api/auth/encryption-key  # 获取认证公钥和一次性挑战值
 POST /api/auth/register        # 注册  Body: { encryptedAuth: { keyId, encryptedKey, iv, ciphertext, ... } }
 POST /api/auth/login           # 登录  Body: { encryptedAuth: { keyId, encryptedKey, iv, ciphertext, ... } }
 POST /api/auth/verify           # 验证 Token
-DELETE /api/settings/account    # 永久注销账号  Body: { password }
+DELETE /api/settings/account   # 永久注销账号，使用加密载荷提交当前密码
+```
+
+### Dashboard | 仪表盘
+
+```text
+GET    /api/dashboard                          # 收入、完成率、近期商单和待办
+GET    /api/dashboard/notification-candidates  # 通知候选项，可传 today=YYYY-MM-DD
 ```
 
 ### Orders | 商单
 
-```bash
+```text
 GET    /api/orders              # 获取全部商单
 POST   /api/orders              # 创建商单（自动创建待办）
 PUT    /api/orders/:id          # 更新商单（自动同步账单/资产/待办）
-DELETE /api/orders/:id          # 删除商单（级联删除关联数据）
+DELETE /api/orders/:id          # 删除商单并清理关联记录，保留手工及已结算账单、带图及已售资产
 ```
 
 ### Payments | 账单
 
-```bash
+```text
 GET    /api/payments            # 获取全部账单
 POST   /api/payments            # 创建账单
 PUT    /api/payments/:id        # 更新账单
+PUT    /api/payments/:id/settle # 传 settled 布尔值指定结算状态，可传 settledDate
 DELETE /api/payments/:id        # 删除账单
 ```
 
 ### Brands | 品牌
 
-```bash
+```text
 GET    /api/brands              # 获取全部品牌
 GET    /api/brands/:id          # 获取单个品牌
 POST   /api/brands              # 创建品牌
 PUT    /api/brands/:id          # 更新品牌（支持多联系人）
-DELETE /api/brands/:id          # 删除品牌（清理关联商单品牌信息）
+DELETE /api/brands/:id          # 删除品牌，解除商单、待办、账单、资产和模板的品牌关联
 ```
 
 ### Assets | 资产
 
-```bash
+```text
 GET    /api/assets              # 获取全部资产
-GET    /api/assets/:id          # 获取单个资产
+GET    /api/assets/:id          # 获取单个资产和完整图库
+GET    /api/assets/:id/image    # 获取首张图片，返回 JSON
+POST   /api/assets              # 新建资产
 PUT    /api/assets/:id          # 更新资产（名称、价值、售卖状态、图片）
 DELETE /api/assets/:id          # 删除资产（已出资产自动扣减品牌收入）
 ```
 
 ### Todos | 待办
 
-```bash
+```text
 GET    /api/todos               # 获取全部待办
 POST   /api/todos               # 创建待办
 PUT    /api/todos/:id/update    # 更新待办
@@ -198,7 +249,7 @@ DELETE /api/todos/:id           # 删除待办
 
 ### Comments | 评论
 
-```bash
+```text
 GET    /api/comments/:orderId   # 获取商单评论
 POST   /api/comments            # 添加评论  Body: { orderId, content }
 DELETE /api/comments/:id        # 删除评论
@@ -206,14 +257,14 @@ DELETE /api/comments/:id        # 删除评论
 
 ### Logs | 操作日志
 
-```bash
-GET    /api/logs                # 获取操作日志（最近100条）
+```text
+GET    /api/logs                # 获取操作日志，默认最近 100 条，支持 limit 和 offset
 DELETE /api/logs                # 清空操作日志
 ```
 
 ### Publish Links | 发布链接
 
-```bash
+```text
 GET    /api/publish-links/:orderId    # 获取商单发布链接
 POST   /api/publish-links             # 添加发布链接  Body: { orderId, url, platform? }
 POST   /api/publish-links/batch       # 批量添加发布链接
@@ -223,46 +274,45 @@ DELETE /api/publish-links/:id         # 删除发布链接
 
 ### Paid Promotions | 付费推广
 
-```bash
-GET    /api/paid-promotions?orderId=:orderId   # 获取商单付费推广记录
+```text
+GET    /api/paid-promotions                    # 获取推广记录，可用 ?orderId=:orderId 筛选
 POST   /api/paid-promotions                    # 添加付费推广记录  Body: { orderId, platform, amount }
 DELETE /api/paid-promotions/:id                 # 删除付费推广记录
 ```
 
 ### Data Import/Export | 数据导入导出
 
-```bash
+```text
 GET    /api/data/export          # 导出当前用户全部数据（JSON）
 POST   /api/data/import/preview  # 预检完整备份数据（JSON）
 POST   /api/data/import          # 导入完整备份数据（JSON）
-POST   /api/data/orders          # JSON 批量导入商单
-POST   /api/data/orders/file     # Excel/CSV 文件导入商单（multipart/form-data）
+POST   /api/data/orders          # JSON 批量导入商单，传入 { data: [...] }
+POST   /api/data/orders/file     # 导入 .xlsx 或 .csv 商单文件（multipart/form-data，字段名 file）
 POST   /api/data/clear           # 清空当前用户业务数据
 ```
 
 完整备份的预检与导入接口支持最大 `100 MB` 的 JSON 请求体；其他 JSON API 继续保持 `10 MB` 上限。若在 KOLFlow 前部署反向代理，还需要将代理层的请求体上限配置为至少 `100 MB`。
 
-> 备份能力边界：备份为**整包快照**（预检 + 确认后整包恢复），不是增量同步，也不会在多设备间自动合并数据。WebDAV 上传前会做冲突检测（云端备份被其他设备更新时会提示确认），手动上传会额外保留最近 10 份历史副本（`kolflow_backups/` 目录）。多设备并行写入同一备份文件时，请以"恢复数据"合并进度后再上传。
+> **恢复前先导出当前数据。** JSON 和 WebDAV 都使用整包快照。恢复时先预检，确认后整包恢复，不会合并两台设备上的改动。若 WebDAV 提示云端文件已变更，先分别保留本地和云端备份，再决定使用哪个版本。历史副本保存在 `kolflow_backups/`，最多保留 10 份。
 
 ### Settings | 设置
 
-```bash
+```text
 GET    /api/settings            # 获取用户设置
-PUT    /api/settings            # 更新用户设置（主题、头像、昵称、API Key 等）
-PUT    /api/settings/security   # 更新邮箱/密码（修改密码必须提供 oldPassword）
+PUT    /api/settings            # 更新昵称、头像、简介、商单提醒和报告偏好
+PUT    /api/settings/security   # 用加密载荷修改邮箱或密码，修改时均需提供 oldPassword
 POST   /api/settings/apikey     # 生成 API Key
-PUT    /api/settings/display    # 更新显示设置
 ```
 
 ### Reports | 报表
 
-```bash
+```text
 GET    /api/report/:type        # 获取上一个完整周/月的统计报表（weekly/monthly，北京时间）
 ```
 
 ### Order Templates | 商单模板
 
-```bash
+```text
 GET    /api/order-templates                    # 获取模板列表
 POST   /api/order-templates                    # 创建模板
 PUT    /api/order-templates/:id                # 更新模板
@@ -274,19 +324,32 @@ POST   /api/order-templates/:id/create-order   # 一键创建全新商单
 
 所有外部 API 请求都需在请求头传入 `Authorization: Bearer <API_KEY>`。不要把 API Key 写入 URL。
 
-```bash
+```text
 GET    /api/external/orders          # 获取商单列表
 POST   /api/external/orders          # 创建商单
 PUT    /api/external/orders/:id      # 更新商单
 DELETE /api/external/orders/:id      # 删除商单
 GET    /api/external/todos           # 获取待办列表
+POST   /api/external/todos           # 创建待办
+PUT    /api/external/todos/:id       # 更新待办
 GET    /api/external/payments        # 获取账单列表
+POST   /api/external/payments        # 创建账单
+PUT    /api/external/payments/:id    # 更新账单
+DELETE /api/external/payments/:id    # 删除账单
 GET    /api/external/brands          # 获取品牌列表
+POST   /api/external/brands          # 创建品牌
+PUT    /api/external/brands/:id      # 更新品牌
+DELETE /api/external/brands/:id      # 删除品牌
+GET    /api/external/publish-links/:orderId  # 获取商单发布链接
+POST   /api/external/publish-links   # 添加发布链接
+DELETE /api/external/publish-links/:id       # 删除发布链接
+GET    /api/external/settings        # 读取个人资料与提醒设置
+GET    /api/external/logs            # 查询操作日志，可用 limit 指定条数
 GET    /api/external/statistics      # 获取统计数据
 GET    /api/external/export          # 导出数据（包含商单、账单、品牌、资产、推广记录等）
 ```
 
-通过外部 API 创建或更新商单时可以传入 `productName` 和 `productValue`。置换或 E 卡商单完成后会自动生成关联资产。
+通过外部 API 创建或更新商单时，多件产品使用 `products` 数组，单件产品仍可传 `productName` 和 `productValue`。费用+产品商单使用 `type: "paid_product"`，稿费填写在 `actualAmount` 中。
 
 </details>
 
@@ -309,6 +372,7 @@ GET    /api/external/export          # 导出数据（包含商单、账单、�
 ---
 <a id="changes"></a>
 ## 更新日志
+
 ### 2026-12-31 · v1.4.11
 
 - 工作台集中展示收入、目标进度和近期任务，支持用 `Ctrl + Alt + K` 搜索页面和操作，手机端导航同步调整。
